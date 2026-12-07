@@ -1,555 +1,546 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Portal de Gestión y Seguimiento Comercial</title>
-  <style>
-    :root {
-      --color-primario: #4B286D;   /* Morado Banco Ripley */
-      --color-secundario: #6D3B9E; /* Morado hover */
-      --color-acento: #E6007E;     /* Magenta Ripley */
-      --color-fondo: #F4F5F8;      /* Gris ejecutivo muy suave */
-    }
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Portal de Gestión y Seguimiento Comercial</title>
+<style>
+:root {
+--color-primario: #4B286D; /* Morado Banco Ripley /
+--color-secundario: #6D3B9E; / Morado hover /
+--color-acento: #E6007E; / Magenta Ripley /
+--color-fondo: #F4F5F8; / Gris ejecutivo muy suave */
+}
 
-    *, *::before, *::after {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
-    }
+*, *::before, *::after {
+box-sizing: border-box;
+margin: 0;
+padding: 0;
+font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+}
 
-    html, body {
-      width: 100%;
-      min-height: 100vh;
-      background-color: var(--color-fondo);
-    }
+html, body {
+width: 100%;
+min-height: 100vh;
+background-color: var(--color-fondo);
+}
 
-    .container {
-      width: 100%;
-      min-height: 100vh;
-      background: linear-gradient(135deg, #F8F9FC 0%, var(--color-fondo) 55%, #ECEEF5 100%);
-      padding: 32px 40px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      position: relative;
-      overflow: hidden;
-    }
+.container {
+width: 100%;
+min-height: 100vh;
+background: linear-gradient(135deg, #F8F9FC 0%, var(--color-fondo) 55%, #ECEEF5 100%);
+padding: 32px 40px;
+display: flex;
+flex-direction: column;
+justify-content: space-between;
+position: relative;
+overflow: hidden;
+}
 
-    /* Fondo dinámico con gráfico de línea en movimiento */
-    .bg-line-layer {
-      position: absolute;
-      inset: 0;
-      z-index: 1;
-      pointer-events: none;
-      overflow: hidden;
-      opacity: 0.22;
-    }
+/* Fondo dinámico con gráfico de línea en movimiento */
+.bg-line-layer {
+position: absolute;
+inset: 0;
+z-index: 1;
+pointer-events: none;
+overflow: hidden;
+opacity: 0.22;
+}
 
-    .bg-line-svg {
-      width: 200%;
-      height: 100%;
-      position: absolute;
-      top: 110px;
-      left: 0;
-      animation: panLineBg 18s linear infinite;
-    }
+.bg-line-svg {
+width: 200%;
+height: 100%;
+position: absolute;
+top: 110px;
+left: 0;
+animation: panLineBg 18s linear infinite;
+}
 
-    .line-stroke-primary {
-      stroke: var(--color-primario);
-      stroke-width: 2.5;
-      fill: none;
-      animation: dashFlow 9s linear infinite;
-    }
+.line-stroke-primary {
+stroke: var(--color-primario);
+stroke-width: 2.5;
+fill: none;
+animation: dashFlow 9s linear infinite;
+}
 
-    .line-stroke-accent {
-      stroke: var(--color-acento);
-      stroke-width: 2;
-      fill: none;
-      opacity: 0.7;
-      animation: dashFlowReverse 12s linear infinite;
-    }
+.line-stroke-accent {
+stroke: var(--color-acento);
+stroke-width: 2;
+fill: none;
+opacity: 0.7;
+animation: dashFlowReverse 12s linear infinite;
+}
 
-    .line-area-fill {
-      fill: url(#lineGrad);
-      opacity: 0.35;
-    }
+.line-area-fill {
+fill: url(#lineGrad);
+opacity: 0.35;
+}
 
-    @keyframes panLineBg {
-      0%   { transform: translateX(0%); }
-      100% { transform: translateX(-50%); }
-    }
+@keyframes panLineBg {
+0% { transform: translateX(0%); }
+100% { transform: translateX(-50%); }
+}
 
-    @keyframes dashFlow {
-      0%   { stroke-dashoffset: 0; }
-      100% { stroke-dashoffset: -280; }
-    }
+@keyframes dashFlow {
+0% { stroke-dashoffset: 0; }
+100% { stroke-dashoffset: -280; }
+}
 
-    @keyframes dashFlowReverse {
-      0%   { stroke-dashoffset: 0; }
-      100% { stroke-dashoffset: 260; }
-    }
+@keyframes dashFlowReverse {
+0% { stroke-dashoffset: 0; }
+100% { stroke-dashoffset: 260; }
+}
 
-    .content-layer {
-      position: relative;
-      z-index: 3;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      flex: 1;
-    }
+.content-layer {
+position: relative;
+z-index: 3;
+display: flex;
+flex-direction: column;
+justify-content: space-between;
+flex: 1;
+}
 
-    /* Header Ejecutivo + Video Logo arriba a la derecha */
-    .header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 20px;
-      background: rgba(255, 255, 255, 0.92);
-      backdrop-filter: blur(8px);
-      padding: 18px 30px;
-      border-radius: 16px;
-      box-shadow: 0 4px 20px rgba(75, 40, 109, 0.08);
-      border-left: 6px solid var(--color-primario);
-      margin-bottom: 28px;
-      position: relative;
-    }
+/* Header Ejecutivo + Logo/Video recortado arriba a la derecha */
+.header {
+display: flex;
+justify-content: space-between;
+align-items: center;
+gap: 20px;
+background: rgba(255, 255, 255, 0.92);
+backdrop-filter: blur(8px);
+padding: 20px 30px;
+border-radius: 16px;
+box-shadow: 0 4px 20px rgba(75, 40, 109, 0.08);
+border-left: 6px solid var(--color-primario);
+margin-bottom: 28px;
+position: relative;
+}
 
-    .header-title h1 {
-      font-size: 22px;
-      font-weight: 700;
-      color: #1E1E2F;
-      letter-spacing: -0.3px;
-    }
+.header-title h1 {
+font-size: 22px;
+font-weight: 700;
+color: #1E1E2F;
+letter-spacing: -0.3px;
+}
 
-    .header-title p {
-      font-size: 13px;
-      color: #6B7280;
-      margin-top: 4px;
-    }
+.header-title p {
+font-size: 13px;
+color: #6B7280;
+margin-top: 4px;
+}
 
-    /* Contenedor del Video Logo en esquina superior derecha */
-    .brand-logo-cut {
-      width: 340px;
-      max-width: 100%;
-      height: 96px;
-      border-radius: 10px;
-      overflow: hidden;
-      border: 2.5px solid var(--color-primario);
-      box-shadow: 0 4px 14px rgba(75, 40, 109, 0.22);
-      background: #140B1E;
-      flex-shrink: 0;
-      position: relative;
-    }
+/* Contenedor de Video/Logo recortado en esquina superior derecha */
+.brand-logo-cut {
+width: 500px;
+max-width: 100%;
+height: 80px;
+border-radius: 1%;
+overflow: hidden;
+border: 2.5px solid var(--color-primario);
+box-shadow: 0 4px 14px rgba(75, 40, 109, 0.22);
+background: #FFFFFF;
+flex-shrink: 0;
+}
 
-    .brand-logo-cut iframe,
-    .brand-logo-cut video {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      border: none;
-      object-fit: cover;
-      object-position: center;
-      display: block;
-      transform: scale(1.18); /* Recorta ligeramente bordes del visor de Drive */
-      pointer-events: none;
-    }
+.brand-logo-cut video {
+width: 100%;
+height: 100%;
+object-fit: cover;
+object-position: center;
+display: block;
+transform: scale(1.12);
+}
 
-    /* Grid Principal de Tarjetas */
-    .cards-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 24px;
-      align-items: start;
-    }
+/* Grid Principal de Tarjetas */
+.cards-grid {
+display: grid;
+grid-template-columns: repeat(3, 1fr);
+gap: 24px;
+align-items: start;
+}
 
-    /* Aparición de tarjetas al entrar al reporte */
-    .card {
-      background: rgba(255, 255, 255, 0.96);
-      border-radius: 16px;
-      padding: 26px;
-      box-shadow: 0 6px 24px rgba(17, 24, 39, 0.06);
-      border: 1px solid rgba(75, 40, 109, 0.09);
-      transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.3s ease, border-color 0.3s ease;
-      position: relative;
-      overflow: hidden;
-      animation: cardEntrance 0.65s cubic-bezier(0.22, 1, 0.36, 1) backwards;
-    }
+/* Aparición de tarjetas al entrar al reporte */
+.card {
+background: rgba(255, 255, 255, 0.96);
+border-radius: 16px;
+padding: 26px;
+box-shadow: 0 6px 24px rgba(17, 24, 39, 0.06);
+border: 1px solid rgba(75, 40, 109, 0.09);
+transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.3s ease, border-color 0.3s ease;
+position: relative;
+overflow: hidden;
+animation: cardEntrance 0.65s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
 
-    .cards-grid .card:nth-child(1) { animation-delay: 0.20s; }
-    .cards-grid .card:nth-child(2) { animation-delay: 0.50s; }
-    .cards-grid .card:nth-child(3) { animation-delay: 0.80s; }
+.cards-grid .card:nth-child(1) { animation-delay: 0.20s; }
+.cards-grid .card:nth-child(2) { animation-delay: 0.50s; }
+.cards-grid .card:nth-child(3) { animation-delay: 0.80s; }
 
-    @keyframes cardEntrance {
-      0% {
-        opacity: 0;
-        transform: translateY(22px) scale(0.97);
-      }
-      100% {
-        opacity: 1;
-        transform: translateY(0) scale(1);
-      }
-    }
+@keyframes cardEntrance {
+0% {
+opacity: 0;
+transform: translateY(22px) scale(0.97);
+}
+100% {
+opacity: 1;
+transform: translateY(0) scale(1);
+}
+}
 
-    /* Efecto Zoom al pasar el cursor */
-    .card:hover {
-      transform: translateY(-6px) scale(1.05);
-      box-shadow: 0 16px 32px rgba(75, 40, 109, 0.16);
-      border-color: rgba(75, 40, 109, 0.3);
-      z-index: 10;
-    }
+/* Efecto Zoom al pasar el cursor */
+.card:hover {
+transform: translateY(-6px) scale(1.05);
+box-shadow: 0 16px 32px rgba(75, 40, 109, 0.16);
+border-color: rgba(75, 40, 109, 0.3);
+z-index: 10;
+}
 
-    .card-top-bar {
-      position: absolute;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 4px;
-      background: linear-gradient(90deg, var(--color-primario), var(--color-acento));
-    }
+.card-top-bar {
+position: absolute;
+top: 0;
+left: 0;
+width: 100%;
+height: 4px;
+background: linear-gradient(90deg, var(--color-primario), var(--color-acento));
+}
 
-    .icon-box {
-      width: 52px;
-      height: 52px;
-      border-radius: 14px;
-      background: rgba(75, 40, 109, 0.08);
-      color: var(--color-primario);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      margin-bottom: 18px;
-      overflow: hidden;
-    }
+.icon-box {
+width: 52px;
+height: 52px;
+border-radius: 14px;
+background: rgba(75, 40, 109, 0.08);
+color: var(--color-primario);
+display: flex;
+align-items: center;
+justify-content: center;
+margin-bottom: 18px;
+overflow: hidden;
+}
 
-    .icon-box video {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
-    }
+.icon-box video {
+width: 100%;
+height: 100%;
+object-fit: cover;
+display: block;
+}
 
-    .card h2 {
-      font-size: 18px;
-      font-weight: 700;
-      color: #1F2937;
-      margin-bottom: 8px;
-    }
+.card h2 {
+font-size: 18px;
+font-weight: 700;
+color: #1F2937;
+margin-bottom: 8px;
+}
 
-    .card p.desc {
-      font-size: 13px;
-      color: #6B7280;
-      line-height: 1.5;
-      margin-bottom: 22px;
-      min-height: 40px;
-    }
+.card p.desc {
+font-size: 13px;
+color: #6B7280;
+line-height: 1.5;
+margin-bottom: 22px;
+min-height: 40px;
+}
 
-    /* Botón Directo (Seguimiento Online) */
-    .btn-direct {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      width: 100%;
-      padding: 12px 18px;
-      background: var(--color-primario);
-      color: #FFFFFF !important;
-      text-decoration: none;
-      border-radius: 10px;
-      font-size: 14px;
-      font-weight: 600;
-      transition: background 0.2s ease;
-      cursor: pointer;
-    }
+/* Botón Directo (Seguimiento Online) */
+.btn-direct {
+display: flex;
+align-items: center;
+justify-content: space-between;
+width: 100%;
+padding: 12px 18px;
+background: var(--color-primario);
+color: #FFFFFF !important;
+text-decoration: none;
+border-radius: 10px;
+font-size: 14px;
+font-weight: 600;
+transition: background 0.2s ease;
+cursor: pointer;
+}
 
-    .btn-direct:hover {
-      background: var(--color-secundario);
-    }
+.btn-direct:hover {
+background: var(--color-secundario);
+}
 
-    /* Acordeón Desplegable de Meses (<details>) */
-    details {
-      width: 100%;
-    }
+/* Acordeón Desplegable de Meses (<details>) */
+details {
+width: 100%;
+}
 
-    summary {
-      list-style: none;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      width: 100%;
-      padding: 12px 18px;
-      background: #F3F0F7;
-      color: var(--color-primario);
-      border: 1px solid rgba(75, 40, 109, 0.2);
-      border-radius: 10px;
-      font-size: 14px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all 0.2s ease;
-    }
+summary {
+list-style: none;
+display: flex;
+align-items: center;
+justify-content: space-between;
+width: 100%;
+padding: 12px 18px;
+background: #F3F0F7;
+color: var(--color-primario);
+border: 1px solid rgba(75, 40, 109, 0.2);
+border-radius: 10px;
+font-size: 14px;
+font-weight: 600;
+cursor: pointer;
+transition: all 0.2s ease;
+}
 
-    summary::-webkit-details-marker {
-      display: none;
-    }
+summary::-webkit-details-marker {
+display: none;
+}
 
-    summary:hover {
-      background: var(--color-primario);
-      color: #FFFFFF;
-    }
+summary:hover {
+background: var(--color-primario);
+color: #FFFFFF;
+}
 
-    details[open] summary {
-      background: var(--color-primario);
-      color: #FFFFFF;
-      border-bottom-left-radius: 4px;
-      border-bottom-right-radius: 4px;
-    }
+details[open] summary {
+background: var(--color-primario);
+color: #FFFFFF;
+border-bottom-left-radius: 4px;
+border-bottom-right-radius: 4px;
+}
 
-    .arrow-icon {
-      transition: transform 0.25s ease;
-    }
+.arrow-icon {
+transition: transform 0.25s ease;
+}
 
-    details[open] .arrow-icon {
-      transform: rotate(180deg);
-    }
+details[open] .arrow-icon {
+transform: rotate(180deg);
+}
 
-    /* Cuadrícula de 12 Meses */
-    .months-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
-      padding: 14px;
-      background: #FAF9FC;
-      border: 1px solid rgba(75, 40, 109, 0.15);
-      border-top: none;
-      border-bottom-left-radius: 12px;
-      border-bottom-right-radius: 12px;
-      animation: fadeIn 0.25s ease-in-out;
-    }
+/* Cuadrícula de 12 Meses */
+.months-grid {
+display: grid;
+grid-template-columns: repeat(3, 1fr);
+gap: 8px;
+padding: 14px;
+background: #FAF9FC;
+border: 1px solid rgba(75, 40, 109, 0.15);
+border-top: none;
+border-bottom-left-radius: 12px;
+border-bottom-right-radius: 12px;
+animation: fadeIn 0.25s ease-in-out;
+}
 
-    @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(-4px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
+@keyframes fadeIn {
+from { opacity: 0; transform: translateY(-4px); }
+to { opacity: 1; transform: translateY(0); }
+}
 
-    /* Mes Habilitado vs Mes Pendiente */
-    .month-link {
-      display: block;
-      text-align: center;
-      padding: 8px 4px;
-      border-radius: 8px;
-      font-size: 12px;
-      font-weight: 600;
-      text-decoration: none;
-      transition: all 0.2s ease;
-      cursor: pointer;
-    }
+/* Mes Habilitado vs Mes Pendiente */
+.month-link {
+display: block;
+text-align: center;
+padding: 8px 4px;
+border-radius: 8px;
+font-size: 12px;
+font-weight: 600;
+text-decoration: none;
+transition: all 0.2s ease;
+cursor: pointer;
+}
 
-    .month-active {
-      background: #FFFFFF;
-      color: var(--color-primario) !important;
-      border: 1px solid rgba(75, 40, 109, 0.3);
-      box-shadow: 0 2px 5px rgba(75, 40, 109, 0.08);
-    }
+.month-active {
+background: #FFFFFF;
+color: var(--color-primario) !important;
+border: 1px solid rgba(75, 40, 109, 0.3);
+box-shadow: 0 2px 5px rgba(75, 40, 109, 0.08);
+}
 
-    .month-active:hover {
-      background: var(--color-acento);
-      color: #FFFFFF !important;
-      border-color: var(--color-acento);
-      transform: scale(1.03);
-    }
+.month-active:hover {
+background: var(--color-acento);
+color: #FFFFFF !important;
+border-color: var(--color-acento);
+transform: scale(1.03);
+}
 
-    .month-disabled {
-      background: #EFEFF2;
-      color: #9CA3AF;
-      border: 1px solid transparent;
-      cursor: not-allowed;
-      pointer-events: none;
-    }
+.month-disabled {
+background: #EFEFF2;
+color: #9CA3AF;
+border: 1px solid transparent;
+cursor: not-allowed;
+pointer-events: none;
+}
 
-    /* Footer */
-    .footer {
-      margin-top: 28px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      flex-wrap: wrap;
-      font-size: 12px;
-      color: #6B7280;
-      padding: 0 8px;
-    }
+/* Footer */
+.footer {
+margin-top: 28px;
+display: flex;
+justify-content: space-between;
+align-items: center;
+gap: 12px;
+flex-wrap: wrap;
+font-size: 12px;
+color: #6B7280;
+padding: 0 8px;
+}
 
-    .legend {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-    }
+.legend {
+display: flex;
+align-items: center;
+gap: 14px;
+}
 
-    .dot {
-      display: inline-block;
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      margin-right: 5px;
-      background: var(--color-primario);
-    }
+.dot {
+display: inline-block;
+width: 8px;
+height: 8px;
+border-radius: 50%;
+margin-right: 5px;
+background: var(--color-primario);
+}
 
-    .dot-disabled {
-      background: #D1D5DB;
-    }
+.dot-disabled {
+background: #D1D5DB;
+}
 
-    @media (max-width: 1024px) {
-      .cards-grid {
-        grid-template-columns: 1fr;
-      }
-      .header {
-        flex-direction: column;
-        align-items: flex-start;
-      }
-      .brand-logo-cut {
-        width: 100%;
-        height: 110px;
-      }
-    }
+@media (max-width: 1024px) {
+.cards-grid {
+grid-template-columns: 1fr;
+}
+.header {
+flex-direction: column;
+align-items: flex-start;
+}
+.brand-logo-cut {
+width: 100%;
+}
+}
 
-    @media (max-width: 600px) {
-      .container {
-        padding: 20px 16px;
-      }
-    }
-  </style>
+@media (max-width: 600px) {
+.container {
+padding: 20px 16px;
+}
+}
+</style>
 </head>
 <body>
-  <div class="container">
-    <!-- FONDO DINÁMICO CON GRÁFICO DE LÍNEA EN MOVIMIENTO -->
-    <div class="bg-line-layer">
-      <svg class="bg-line-svg" viewBox="0 0 2400 800" preserveAspectRatio="none">
-        <defs>
-          <linearGradient id="lineGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#4B286D" stop-opacity="0.35" />
-            <stop offset="100%" stop-color="#4B286D" stop-opacity="0.0" />
-          </linearGradient>
-        </defs>
-        <path class="line-area-fill" d="M0,560 L150,480 L300,520 L450,360 L600,410 L750,260 L900,310 L1050,210 L1200,560 L1350,480 L1500,520 L1650,360 L1800,410 L1950,260 L2100,310 L2250,210 L2400,560 L2400,800 L0,800 Z"></path>
-        <polyline class="line-stroke-primary" points="0,560 150,480 300,520 450,360 600,410 750,260 900,310 1050,210 1200,560 1350,480 1500,520 1650,360 1800,410 1950,260 2100,310 2250,210 2400,560"></polyline>
-        <polyline class="line-stroke-accent" points="0,640 180,580 360,610 540,460 720,500 900,380 1080,420 1200,640 1380,580 1560,610 1740,460 1920,500 2100,380 2280,420 2400,640"></polyline>
-      </svg>
-    </div>
+<div class="container">
+<!-- FONDO DINÁMICO CON GRÁFICO DE LÍNEA EN MOVIMIENTO -->
+<div class="bg-line-layer">
+<svg class="bg-line-svg" viewBox="0 0 2400 800" preserveAspectRatio="none">
+<defs>
+<linearGradient id="lineGrad" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0%" stop-color="#4B286D" stop-opacity="0.35" />
+<stop offset="100%" stop-color="#4B286D" stop-opacity="0.0" />
+</linearGradient>
+</defs>
+<path class="line-area-fill" d="M0,560 L150,480 L300,520 L450,360 L600,410 L750,260 L900,310 L1050,210 L1200,560 L1350,480 L1500,520 L1650,360 L1800,410 L1950,260 L2100,310 L2250,210 L2400,560 L2400,800 L0,800 Z"></path>
+<polyline class="line-stroke-primary" points="0,560 150,480 300,520 450,360 600,410 750,260 900,310 1050,210 1200,560 1350,480 1500,520 1650,360 1800,410 1950,260 2100,310 2250,210 2400,560"></polyline>
+<polyline class="line-stroke-accent" points="0,640 180,580 360,610 540,460 720,500 900,380 1080,420 1200,640 1380,580 1560,610 1740,460 1920,500 2100,380 2280,420 2400,640"></polyline>
+</svg>
+</div>
 
-    <div class="content-layer">
-      <div>
-        <!-- ENCABEZADO -->
-        <div class="header">
-          <div class="header-title">
-            <h1>Portal de Gestión y Seguimiento Comercial</h1>
-            <p>Seleccione un módulo para acceder al tablero ejecutivo correspondiente</p>
-          </div>
-          <div class="brand-logo-cut" title="Logo animado">
-            <iframe
-              src="https://drive.google.com/file/d/17tRxl66sDHitMzs5tnNHh1OBbYV-ZmS5/preview?autoplay=1&mute=1&loop=1"
-              allow="autoplay; encrypted-media"
-              loading="lazy">
-            </iframe>
-          </div>
-        </div>
+<div class="content-layer">
+<div>
+<!-- ENCABEZADO -->
+<div class="header">
+<div class="header-title">
+<h1>Portal de Gestión y Seguimiento Comercial</h1>
+<p>Seleccione un módulo para acceder al tablero ejecutivo correspondiente</p>
+</div>
+<div class="brand-logo-cut" title="Logo animado">
+<!-- REEMPLAZA "TU_ARCHIVO_DE_VIDEO.mp4" POR EL NOMBRE EXACTO EN GITHUB -->
+<video src="https://github.com/Jonathan-Salinas-Narvaez/Seguimiento-Prueba/blob/main/Screen_Recording_20261206_135304_Instagram.mp4" autoplay loop muted playsinline></video>
+</div>
+</div>
 
-        <!-- TARJETAS PRINCIPALES -->
-        <div class="cards-grid">
+<!-- TARJETAS PRINCIPALES -->
+<div class="cards-grid">
 
-          <!-- TARJETA 1: SEGUIMIENTO ONLINE RETAIL -->
-          <div class="card">
-            <div class="card-top-bar"></div>
-            <div class="icon-box">
-              <video src="https://cdn-icons-mp4.flaticon.com/512/15576/15576143.mp4" autoplay loop muted playsinline></video>
-            </div>
-            <h2>Seguimiento Online Retail</h2>
-            <p class="desc">Monitoreo en tiempo real de indicadores comerciales, metas y avance diario de tiendas.</p>
-            <a href="https://jonathan-salinas-narvaez.github.io/seguimiento-dashboard/" target="_blank" rel="noopener noreferrer" class="btn-direct">
-              <span>Ingresar al Dashboard</span>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
-                <polyline points="15 3 21 3 21 9"></polyline>
-                <line x1="10" y1="14" x2="21" y2="3"></line>
-              </svg>
-            </a>
-          </div>
+<!-- TARJETA 1: SEGUIMIENTO ONLINE RETAIL -->
+<div class="card">
+<div class="card-top-bar"></div>
+<div class="icon-box">
+<video src="https://cdn-icons-mp4.flaticon.com/512/15576/15576143.mp4" autoplay loop muted playsinline></video>
+</div>
+<h2>Seguimiento Online Retail</h2>
+<p class="desc">Monitoreo en tiempo real de indicadores comerciales, metas y avance diario de tiendas.</p>
+<a href="https://jonathan-salinas-narvaez.github.io/seguimiento-dashboard/" target="_blank" rel="noopener noreferrer" class="btn-direct">
+<span>Ingresar al Dashboard</span>
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+<polyline points="15 3 21 3 21 9"></polyline>
+<line x1="10" y1="14" x2="21" y2="3"></line>
+</svg>
+</a>
+</div>
 
-          <!-- TARJETA 2: PULSO DIARIO RETAIL -->
-          <div class="card">
-            <div class="card-top-bar"></div>
-            <div class="icon-box">
-              <video src="https://cdn-icons-mp4.flaticon.com/512/19013/19013045.mp4" autoplay loop muted playsinline></video>
-            </div>
-            <h2>Pulso Diario Retail</h2>
-            <p class="desc">Consolidado mensual de productividad, captación y desempeño operativo Financiero/Retail.</p>
-            <details>
-              <summary>
-                <span>Seleccionar Mes</span>
-                <svg class="arrow-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                  <polyline points="6 9 12 15 18 9"></polyline>
-                </svg>
-              </summary>
-              <div class="months-grid">
-                <span class="month-link month-disabled">Enero</span>
-                <span class="month-link month-disabled">Febrero</span>
-                <span class="month-link month-disabled">Marzo</span>
-                <span class="month-link month-disabled">Abril</span>
-                <span class="month-link month-disabled">Mayo</span>
-                <span class="month-link month-disabled">Junio</span>
-                <span class="month-link month-disabled">Julio</span>
-                <span class="month-link month-disabled">Agosto</span>
-                <span class="month-link month-disabled">Septiembre</span>
-                <span class="month-link month-disabled">Octubre</span>
-                <a href="https://jonathan-salinas-narvaez.github.io/Pulso-Noviembre/" target="_blank" rel="noopener noreferrer" class="month-link month-active">Noviembre</a>
-                <a href="https://jonathan-salinas-narvaez.github.io/Pulso-Diciembre/" target="_blank" rel="noopener noreferrer" class="month-link month-active">Diciembre</a>
-              </div>
-            </details>
-          </div>
+<!-- TARJETA 2: PULSO DIARIO RETAIL -->
+<div class="card">
+<div class="card-top-bar"></div>
+<div class="icon-box">
+<video src="https://cdn-icons-mp4.flaticon.com/512/19013/19013045.mp4" autoplay loop muted playsinline></video>
+</div>
+<h2>Pulso Diario Retail</h2>
+<p class="desc">Consolidado mensual de productividad, captación y desempeño operativo Financiero/Retail.</p>
+<details>
+<summary>
+<span>Seleccionar Mes</span>
+<svg class="arrow-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+<polyline points="6 9 12 15 18 9"></polyline>
+</svg>
+</summary>
+<div class="months-grid">
+<span class="month-link month-disabled">Enero</span>
+<span class="month-link month-disabled">Febrero</span>
+<span class="month-link month-disabled">Marzo</span>
+<span class="month-link month-disabled">Abril</span>
+<span class="month-link month-disabled">Mayo</span>
+<span class="month-link month-disabled">Junio</span>
+<span class="month-link month-disabled">Julio</span>
+<span class="month-link month-disabled">Agosto</span>
+<span class="month-link month-disabled">Septiembre</span>
+<span class="month-link month-disabled">Octubre</span>
+<a href="https://jonathan-salinas-narvaez.github.io/Pulso-Noviembre/" target="_blank" rel="noopener noreferrer" class="month-link month-active">Noviembre</a>
+<a href="https://jonathan-salinas-narvaez.github.io/Pulso-Diciembre/" target="_blank" rel="noopener noreferrer" class="month-link month-active">Diciembre</a>
+</div>
+</details>
+</div>
 
-          <!-- TARJETA 3: PULSO DIARIO BANCO -->
-          <div class="card">
-            <div class="card-top-bar"></div>
-            <div class="icon-box">
-              <video src="https://cdn-icons-mp4.flaticon.com/512/17204/17204093.mp4" autoplay loop muted playsinline></video>
-            </div>
-            <h2>Pulso Diario Banco</h2>
-            <p class="desc">Resultados financieros, colocaciones, avances y métricas clave de sucursal.</p>
-            <details>
-              <summary>
-                <span>Seleccionar Mes</span>
-                <svg class="arrow-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                  <polyline points="6 9 12 15 18 9"></polyline>
-                </svg>
-              </summary>
-              <div class="months-grid">
-                <span class="month-link month-disabled">Enero</span>
-                <span class="month-link month-disabled">Febrero</span>
-                <span class="month-link month-disabled">Marzo</span>
-                <span class="month-link month-disabled">Abril</span>
-                <span class="month-link month-disabled">Mayo</span>
-                <span class="month-link month-disabled">Junio</span>
-                <span class="month-link month-disabled">Julio</span>
-                <span class="month-link month-disabled">Agosto</span>
-                <span class="month-link month-disabled">Septiembre</span>
-                <span class="month-link month-disabled">Octubre</span>
-                <a href="https://jonathan-salinas-narvaez.github.io/Pulso-Banco-Noviembre/" target="_blank" rel="noopener noreferrer" class="month-link month-active">Noviembre</a>
-                <a href="https://jonathan-salinas-narvaez.github.io/Pulso-Banco-Diciembre/" target="_blank" rel="noopener noreferrer" class="month-link month-active">Diciembre</a>
-              </div>
-            </details>
-          </div>
+<!-- TARJETA 3: PULSO DIARIO BANCO -->
+<div class="card">
+<div class="card-top-bar"></div>
+<div class="icon-box">
+<video src="https://cdn-icons-mp4.flaticon.com/512/17204/17204093.mp4" autoplay loop muted playsinline></video>
+</div>
+<h2>Pulso Diario Banco</h2>
+<p class="desc">Resultados financieros, colocaciones, avances y métricas clave de sucursal.</p>
+<details>
+<summary>
+<span>Seleccionar Mes</span>
+<svg class="arrow-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+<polyline points="6 9 12 15 18 9"></polyline>
+</svg>
+</summary>
+<div class="months-grid">
+<span class="month-link month-disabled">Enero</span>
+<span class="month-link month-disabled">Febrero</span>
+<span class="month-link month-disabled">Marzo</span>
+<span class="month-link month-disabled">Abril</span>
+<span class="month-link month-disabled">Mayo</span>
+<span class="month-link month-disabled">Junio</span>
+<span class="month-link month-disabled">Julio</span>
+<span class="month-link month-disabled">Agosto</span>
+<span class="month-link month-disabled">Septiembre</span>
+<span class="month-link month-disabled">Octubre</span>
+<a href="https://jonathan-salinas-narvaez.github.io/Pulso-Banco-Noviembre/" target="_blank" rel="noopener noreferrer" class="month-link month-active">Noviembre</a>
+<a href="https://jonathan-salinas-narvaez.github.io/Pulso-Banco-Diciembre/" target="_blank" rel="noopener noreferrer" class="month-link month-active">Diciembre</a>
+</div>
+</details>
+</div>
 
-        </div>
-      </div>
+</div>
+</div>
 
-      <!-- PIE DE PÁGINA -->
-      <div class="footer">
-        <div class="legend">
-          <span><span class="dot"></span>Período disponible</span>
-          <span><span class="dot dot-disabled"></span>Próximamente</span>
-        </div>
-        <div>Uso Interno</div>
-      </div>
-    </div>
-  </div>
+<!-- PIE DE PÁGINA -->
+<div class="footer">
+<div class="legend">
+<span><span class="dot"></span>Período disponible</span>
+<span><span class="dot dot-disabled"></span>Próximamente</span>
+</div>
+<div>Uso Interno</div>
+</div>
+</div>
+</div>
 </body>
 </html>
+
