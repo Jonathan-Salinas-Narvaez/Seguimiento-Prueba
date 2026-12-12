@@ -2153,99 +2153,7 @@
         function formatPct(value) {
             const num = Number(value);
             if (!Number.isFinite(num)) return '0.0%';
-            return `${num.toFixed(1)}%`;
-        }
-
-        // Regla #1: Si está por sobre la meta (excedente > 0), mostrar en negativo;
-        // si está por debajo de la meta (faltante < 0), mostrar en positivo.
-        function invertForGoalDisplay(signedDiffOrSpeed) {
-            const val = Number(signedDiffOrSpeed) || 0;
-            if (val === 0) return 0;
-            return -val;
-        }
-
-        function parseNumberFlexible(val) {
-            if (typeof val === 'number') return Number.isFinite(val) ? val : 0;
-            if (val === null || val === undefined || val === '') return 0;
-
-            let str = String(val).trim();
-            if (!str || ['-', 'n/a', '#n/a', 'nan', '#div/0!', '#value!', '#ref!'].includes(str.toLowerCase())) {
-                return 0;
-            }
-
-            str = str.replace(/[$%\s\u00a0]/g, '');
-            if (!str) return 0;
-
-            if (/^[+-]?\d+([.,]\d+)?[eE][+-]?\d+$/.test(str)) {
-                const sciNum = Number(str.split(',').join('.'));
-                return Number.isFinite(sciNum) ? sciNum : 0;
-            }
-
-            const hasComma = str.includes(',');
-            const hasDot = str.includes('.');
-
-            if (hasComma && hasDot) {
-                if (str.lastIndexOf(',') > str.lastIndexOf('.')) {
-                    str = str.split('.').join('').replace(',', '.');
-                } else {
-                    str = str.split(',').join('');
-                }
-            } else if (hasComma) {
-                const parts = str.split(',');
-                if (parts.length === 2 && parts[1].length > 0 && parts[1].length <= 4) {
-                    str = String(parts[0]).split(',').join('') + '.' + String(parts[1]);
-                } else {
-                    str = parts.join('');
-                }
-            } else if (hasDot) {
-                const parts = str.split('.');
-                if (parts.length > 2) {
-                    str = parts.join('');
-                } else if (parts.length === 2 && parts[1].length === 3 && /^\d+$/.test(parts[0]) && /^\d+$/.test(parts[1])) {
-                    str = String(parts[0]) + String(parts[1]);
-                }
-            }
-
-            const num = Number(str);
-            return Number.isFinite(num) ? num : 0;
-        }
-
-        function parsePctCell(val) {
-            if (val === null || val === undefined || val === '') return 0;
-            if (typeof val === 'number') {
-                if (!Number.isFinite(val)) return 0;
-                return (Math.abs(val) > 0 && Math.abs(val) <= 1) ? val * 100 : val;
-            }
-            const rawStr = String(val).trim();
-            if (!rawStr) return 0;
-            const hasPercent = rawStr.includes('%');
-            let parsed = parseNumberFlexible(rawStr);
-            if (!hasPercent && Math.abs(parsed) > 0 && Math.abs(parsed) <= 1) {
-                parsed = parsed * 100;
-            }
-            return Number.isFinite(parsed) ? parsed : 0;
-        }
-
-        function parseDateCell(val) {
-            if (val === null || val === undefined || val === '') return '';
-            if (typeof val === 'number' && val > 20000 && val < 90000) {
-                const utcDays = Math.floor(val - 25569);
-                return new Date(utcDays * 86400 * 1000).toISOString().slice(0, 10);
-            }
-            return String(val).trim();
-        }
-
-        function formatCorteB4Value(val) {
-            if (val === null || val === undefined) return '';
-            if (typeof val === 'number' && val > 20000 && val < 90000) {
-                const ms = (val - 25569) * 86400 * 1000;
-                const d = new Date(ms);
-                const dd = String(d.getUTCDate()).padStart(2, '0');
-                const mm = String(d.getUTCMonth() + 1).padStart(2, '0');
-                const hh = String(d.getUTCHours()).padStart(2, '0');
-                const min = String(d.getUTCMinutes()).padStart(2, '0');
-                const hasTime = (val % 1) > 0.0001;
-                return hasTime ? `${dd}/${mm} ${hh}:${min}` : `${dd}/${mm}/${d.getUTCFullYear()}`;
+            return `${num.toFixed(1)}\%`; }  // Calcula cumplimiento porcentual a partir de logrado y meta; si no hay meta válida, usa respaldo function calcCumplimientoPct(achieved, goal, fallbackPct = 0) { const meta = Number(goal) \vert{}\vert{} 0; const logrado = Number(achieved) \vert{}\vert{} 0; if (meta > 0) return (logrado / meta) * 100; return Number(fallbackPct) \vert{}\vert{} 0; }  // Regla #1: Si está por sobre la meta (excedente > 0), mostrar en negativo; // si está por debajo de la meta (faltante < 0), mostrar en positivo. function invertForGoalDisplay(signedDiffOrSpeed) { const val = Number(signedDiffOrSpeed) \vert{}\vert{} 0; if (val === 0) return 0; return -val; }  function parseNumberFlexible(val) { if (typeof val === 'number') return Number.isFinite(val) ? val : 0; if (val === null \vert{}\vert{} val === undefined \vert{}\vert{} val === '') return 0;  let str = String(val).trim(); if (!str \vert{}\vert{} ['-', 'n/a', '#n/a', 'nan', '#div/0!', '#value!', '#ref!'].includes(str.toLowerCase())) { return 0; }  str = str.replace(/[$\%\s\u00a0]/g, ''); if (!str) return 0;  if (/^[+-]?\d+([.,]\d+)?[eE][+-]?\d+$/.test(str)) { const sciNum = Number(str.split(',').join('.')); return Number.isFinite(sciNum) ? sciNum : 0; }  const hasComma = str.includes(','); const hasDot = str.includes('.');  if (hasComma && hasDot) { if (str.lastIndexOf(',') > str.lastIndexOf('.')) { str = str.split('.').join('').replace(',', '.'); } else { str = str.split(',').join(''); } } else if (hasComma) { const parts = str.split(','); if (parts.length === 2 && parts[1].length > 0 && parts[1].length <= 4) { str = String(parts[0]).split(',').join('') + '.' + String(parts[1]); } else { str = parts.join(''); } } else if (hasDot) { const parts = str.split('.'); if (parts.length > 2) { str = parts.join(''); } else if (parts.length === 2 && parts[1].length === 3 && /^\d+$/.test(parts[0]) && /^\d+$/.test(parts[1])) { str = String(parts[0]) + String(parts[1]); } }  const num = Number(str); return Number.isFinite(num) ? num : 0; }  function parsePctCell(val) { if (val === null \vert{}\vert{} val === undefined \vert{}\vert{} val === '') return 0; if (typeof val === 'number') { if (!Number.isFinite(val)) return 0; return (Math.abs(val) > 0 && Math.abs(val) <= 1) ? val * 100 : val; } const rawStr = String(val).trim(); if (!rawStr) return 0; const hasPercent = rawStr.includes('\%'); let parsed = parseNumberFlexible(rawStr); if (!hasPercent && Math.abs(parsed) > 0 && Math.abs(parsed) <= 1) { parsed = parsed * 100; } return Number.isFinite(parsed) ? parsed : 0; }  function parseDateCell(val) { if (val === null \vert{}\vert{} val === undefined \vert{}\vert{} val === '') return ''; if (typeof val === 'number' && val > 20000 && val < 90000) { const utcDays = Math.floor(val - 25569); return new Date(utcDays * 86400 * 1000).toISOString().slice(0, 10); } return String(val).trim(); }  function formatCorteB4Value(val) { if (val === null \vert{}\vert{} val === undefined) return ''; if (typeof val === 'number' && val > 20000 && val < 90000) { const ms = (val - 25569) * 86400 * 1000; const d = new Date(ms); const dd = String(d.getUTCDate()).padStart(2, '0'); const mm = String(d.getUTCMonth() + 1).padStart(2, '0'); const hh = String(d.getUTCHours()).padStart(2, '0'); const min = String(d.getUTCMinutes()).padStart(2, '0'); const hasTime = (val \% 1) > 0.0001; return hasTime ? `${dd}/${mm}${hh}:${min}` : `${dd}/${mm}/${d.getUTCFullYear()}`;
             }
             return String(val).trim();
         }
@@ -2780,13 +2688,18 @@
                     ? (upperSuc.startsWith('TOTAL') ? 'TOTAL' : upperSuc)
                     : resolveZonaForSucursal(upperSuc, rawZonaCell);
 
+                const numVal = parseNumberFlexible(row[idxNum]);
+                const metaVal = parseNumberFlexible(row[idxMetaAcum]);
+                const rawCumpPct = parsePctCell(row[idxCumpAcum]);
+                const cumpAcumVal = calcCumplimientoPct(numVal, metaVal, rawCumpPct);
+
                 items.push({
                     sucursal: upperSuc,
                     zona,
                     isZonaOrTotal,
-                    num: parseNumberFlexible(row[idxNum]),
-                    metaAcumulada: parseNumberFlexible(row[idxMetaAcum]),
-                    cumpAcum: parsePctCell(row[idxCumpAcum]),
+                    num: numVal,
+                    metaAcumulada: metaVal,
+                    cumpAcum: cumpAcumVal,
                     ofTotales: parseNumberFlexible(row[idxOfTotales]),
                     ofAcep: parseNumberFlexible(row[idxOfAcep]),
                     pctAcep: parsePctCell(row[idxPctAcep]),
@@ -2884,8 +2797,8 @@
                     const cleanSucName = rawSucursalStr.replace(/^total\s+/i, '').trim().toUpperCase();
                     const cleanZonaName = (!isEmptyOrBlankLabel(rawZonaStr) ? rawZonaStr : (lastKnownZona || 'SIN ZONA')).toUpperCase();
                     const payload = { label: rawSucursalStr.trim(), aceptPct: rowAceptPct, efectividadTRPct: rowEfectTRPct, efectSavPct: rowEfectSavPct };
-                    sucursalTotals.set(`${cleanZonaName}||${cleanSucName}`, payload);
-                    if (!sucursalTotals.has(`*||${cleanSucName}`)) sucursalTotals.set(`*||${cleanSucName}`, payload);
+                    sucursalTotals.set(`${cleanZonaName}\vert{}\vert{}${cleanSucName}`, payload);
+                    if (!sucursalTotals.has(`*||${cleanSucName}`)) sucursalTotals.set(`*\vert{}\vert{}${cleanSucName}`, payload);
                     continue;
                 }
 
@@ -3292,30 +3205,39 @@
 
             const statusBadge = document.getElementById('status-badge');
             const fileInfoText = document.getElementById('file-info-text');
-            const footerFileName = document.getElementById('footer-file-name');
-            const emptyPanel = document.getElementById('empty-state-panel');
-            const dashWrapper = document.getElementById('dashboard-wrapper');
-            const btnPng = document.getElementById('btn-export-full-png');
-            const btnPdf = document.getElementById('btn-export-full-pdf');
+            const footerFile = document.getElementById('footer-file-name');
 
             if (statusBadge) {
-                statusBadge.textContent = isFromGoogleSheet ? 'Google Sheets • En vivo' : (forceCsv ? 'CSV Cargado' : 'Excel Cargado');
+                statusBadge.textContent = isFromGoogleSheet ? 'Google Sheets • Conectado' : (forceCsv ? 'CSV Cargado' : 'Excel Cargado');
                 statusBadge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800';
             }
 
-            const loadedSheets = [avSheetKey, capSheetKey, supSheetKey, aviViSheetKey, metasSheetKey].filter(Boolean);
             if (fileInfoText) {
-                fileInfoText.innerHTML = `Fuente: <strong class="font-semibold text-[#0b2545] dark:text-blue-400">${sourceLabel}</strong> • Hojas: <strong class="font-semibold text-[#0b2545] dark:text-blue-400">${loadedSheets.join(', ')}</strong>`;
+                const sheetsLoaded = [
+                    avSheetKey ? `"${avSheetKey}" (${avRows.length})` : null,
+                    capSheetKey ? `"${capSheetKey}" (${capRows.length})` : null,
+                    supSheetKey ? `"${supSheetKey}" (${AppState.records.length})` : null,
+                    aviViSheetKey ? `"${aviViSheetKey}" (${cxsAviRows.length})` : null,
+                    metasSheetKey ? `"${metasSheetKey}" (${cxsMetasMap.size})` : null
+                ].filter(Boolean).join(' • ');
+                fileInfoText.innerHTML = `Fuente: <strong class="font-semibold text-[#0b2545] dark:text-blue-400">${sourceLabel}</strong> •${sheetsLoaded}`;
             }
-            if (footerFileName) footerFileName.textContent = sourceLabel;
+
+            if (footerFile) footerFile.textContent = sourceLabel;
+
+            const emptyPanel = document.getElementById('empty-state-panel');
+            const dashWrapper = document.getElementById('dashboard-wrapper');
             if (emptyPanel) emptyPanel.classList.add('hidden');
             if (dashWrapper) dashWrapper.classList.remove('hidden');
-            if (btnPng) btnPng.disabled = false;
+
+            const btnPdf = document.getElementById('btn-export-full-pdf');
+            const btnPng = document.getElementById('btn-export-full-png');
             if (btnPdf) btnPdf.disabled = false;
+            if (btnPng) btnPng.disabled = false;
 
             renderHeaderMetadataBadges();
 
-            populateFilters();
+            populateFilterDropdowns();
             populateCeroFilters();
             populateCxsFilters();
             applyFiltersAndRender();
@@ -3327,15 +3249,26 @@
         }
 
         /* =========================================================================
-           1. LÓGICA Y RENDERIZADO: PESTAÑA AV/SAV SUCURSAL/ZONA
+           1. RENDER PESTAÑA AV/SAV SUCURSAL/ZONA
            ========================================================================= */
-        function computeZonaSummaryForAvSav(rows) {
-            const branches = rows.filter(r => !r.isZonaOrTotal);
+        function getFilteredAvSucursales() {
+            const zonaFilter = AppState.avZonaFilter;
+            const selectedZona = AppState.avSelectedZona;
+
+            return AppState.avSavRows.filter(item => {
+                if (item.isZonaOrTotal) return false;
+                if (zonaFilter !== 'ALL' && item.zona !== zonaFilter) return false;
+                if (selectedZona && item.zona !== selectedZona) return false;
+                return true;
+            });
+        }
+
+        function aggregateAvZonas(sucursalList) {
+            const zonasOrder = ['SANTIAGO', 'CENTRO', 'NORTE', 'SUR'];
             const map = new Map();
-            const zonaOrder = ['SANTIAGO', 'CENTRO', 'NORTE', 'SUR'];
-            zonaOrder.forEach(z => {
+
+            for (const z of zonasOrder) {
                 map.set(z, {
-                    key: z,
                     label: z,
                     ventaTotal: 0,
                     metaAcum: 0,
@@ -3343,15 +3276,14 @@
                     derivados: 0,
                     conOfertaAvSav: 0,
                     pctEnCeroSum: 0,
-                    pctEnCeroCount: 0
+                    count: 0
                 });
-            });
+            }
 
-            branches.forEach(b => {
-                const z = ZONA_ONLY_SET.has(b.zona) ? b.zona : 'SIN ZONA';
+            for (const item of sucursalList) {
+                const z = ZONA_ONLY_SET.has(item.zona) ? item.zona : 'SANTIAGO';
                 if (!map.has(z)) {
                     map.set(z, {
-                        key: z,
                         label: z,
                         ventaTotal: 0,
                         metaAcum: 0,
@@ -3359,2469 +3291,191 @@
                         derivados: 0,
                         conOfertaAvSav: 0,
                         pctEnCeroSum: 0,
-                        pctEnCeroCount: 0
+                        count: 0
                     });
                 }
-                const item = map.get(z);
-                item.ventaTotal += b.ventaTotal;
-                item.metaAcum += b.metaAcum;
-                item.trxTotales += b.trxTotales;
-                item.derivados += b.derivados;
-                item.conOfertaAvSav += b.conOfertaAvSav;
-                item.pctEnCeroSum += b.pctEnCero;
-                item.pctEnCeroCount += 1;
-            });
-
-            return Array.from(map.values()).map(item => ({
-                ...item,
-                cumpl: item.metaAcum > 0 ? (item.ventaTotal / item.metaAcum) * 100 : 0,
-                tasa: item.conOfertaAvSav > 0 ? (item.derivados / item.conOfertaAvSav) * 100 : 0,
-                pctEnCero: item.pctEnCeroCount > 0 ? (item.pctEnCeroSum / item.pctEnCeroCount) : 0
-            })).filter(item => item.ventaTotal > 0 || item.metaAcum > 0 || item.trxTotales > 0 || ZONA_ONLY_SET.has(item.key));
-        }
-
-        function renderTop5List(containerId, items, valueFormatter, subFormatter) {
-            const container = document.getElementById(containerId);
-            if (!container) return;
-
-            if (!items || items.length === 0) {
-                container.innerHTML = '<div class="py-3 text-xs text-slate-400 text-center">Sin datos disponibles</div>';
-                return;
+                const g = map.get(z);
+                g.ventaTotal += item.ventaTotal;
+                g.metaAcum += item.metaAcum;
+                g.trxTotales += item.trxTotales;
+                g.derivados += item.derivados;
+                g.conOfertaAvSav += item.conOfertaAvSav;
+                g.pctEnCeroSum += item.pctEnCero;
+                g.count += 1;
             }
 
-            container.innerHTML = items.slice(0, 5).map((item, idx) => {
-                const rankBadge = idx === 0
-                    ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-300 border-amber-300'
-                    : idx === 1
-                        ? 'bg-slate-200 text-slate-800 dark:bg-slate-700 dark:text-slate-200 border-slate-300'
-                        : idx === 2
-                            ? 'bg-orange-100 text-orange-800 dark:bg-orange-900/60 dark:text-orange-300 border-orange-300'
-                            : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400 border-slate-200';
+            const rows = [];
+            for (const g of map.values()) {
+                if (AppState.avZonaFilter !== 'ALL' && g.label !== AppState.avZonaFilter) continue;
+                const cumpl = g.metaAcum > 0 ? (g.ventaTotal / g.metaAcum) * 100 : 0;
+                const tasa = g.conOfertaAvSav > 0 ? (g.derivados / g.conOfertaAvSav) * 100 : 0;
+                const pctEnCero = g.count > 0 ? g.pctEnCeroSum / g.count : 0;
+                rows.push({ ...g, cumpl, tasa, pctEnCero });
+            }
 
-                const subText = subFormatter ? subFormatter(item) : '';
-
-                return `
-                    <div class="py-2 flex items-center justify-between gap-2.5 text-xs">
-                        <div class="flex items-center gap-2 min-w-0">
-                            <span class="w-5 h-5 rounded-full border text-[10px] font-extrabold flex items-center justify-center shrink-0 ${rankBadge}">
-                                ${idx + 1}
-                            </span>
-                            <div class="min-w-0">
-                                <div class="top5-item-label font-bold text-slate-800 dark:text-slate-100 truncate">${item.label}</div>
-                                ${subText ? `<div class="top5-item-sub text-[10px] text-slate-500 dark:text-slate-400 truncate">${subText}</div>` : ''}
-                            </div>
-                        </div>
-                        <span class="font-extrabold text-[#0b2545] dark:text-blue-300 tabular-nums shrink-0">${valueFormatter(item)}</span>
-                    </div>
-                `;
-            }).join('');
+            return sortItemsCustom(rows, AppState.avZonasSort, ['label']);
         }
 
         function renderAvSavTab() {
-            const allRows = AppState.avSavRows || [];
-            const zonaFilter = AppState.avZonaFilter;
-            const selectedZona = AppState.avSelectedZona;
+            if (!AppState.hasAnyData) return;
 
-            const zonaBtnClear = document.getElementById('av-zonas-btn-clear-highlight');
-            if (zonaBtnClear) zonaBtnClear.classList.toggle('hidden', !selectedZona);
+            const zonaSelect = document.getElementById('av-filter-zona');
+            if (zonaSelect) zonaSelect.value = AppState.avZonaFilter;
 
-            const pillEl = document.getElementById('av-suc-active-filter-pill');
-            if (pillEl) {
-                if (selectedZona) {
-                    pillEl.textContent = `Zona: ${selectedZona}`;
-                    pillEl.classList.remove('hidden');
-                } else {
-                    pillEl.textContent = '';
-                    pillEl.classList.add('hidden');
-                }
+            const sucursales = getFilteredAvSucursales().map(item => ({
+                ...item,
+                cumpl: item.metaAcum > 0 ? (item.ventaTotal / item.metaAcum) * 100 : item.cumpMes,
+                tasa: item.conOfertaAvSav > 0 ? (item.derivados / item.conOfertaAvSav) * 100 : 0
+            }));
+            const zonasRows = aggregateAvZonas(sucursales);
+
+            let totalVenta = 0;
+            let totalMeta = 0;
+            let totalTrx = 0;
+            let totalDerivados = 0;
+            let totalConOferta = 0;
+            let sumPctEnCero = 0;
+
+            for (const s of sucursales) {
+                totalVenta += s.ventaTotal;
+                totalMeta += s.metaAcum;
+                totalTrx += s.trxTotales;
+                totalDerivados += s.derivados;
+                totalConOferta += s.conOfertaAvSav;
+                sumPctEnCero += s.pctEnCero;
             }
 
-            const rowHighlightBtn = document.getElementById('av-btn-clear-row-highlight');
-            if (rowHighlightBtn) rowHighlightBtn.classList.toggle('hidden', !AppState.avSelectedSucursal);
-
-            const allBranches = allRows.filter(r => !r.isZonaOrTotal);
-            let branches = zonaFilter === 'ALL'
-                ? allBranches
-                : allBranches.filter(r => r.zona === zonaFilter);
-
-            if (selectedZona) {
-                branches = branches.filter(r => r.zona === selectedZona);
-            }
-
-            let zonaRows = computeZonaSummaryForAvSav(allRows);
-            if (zonaFilter !== 'ALL') {
-                zonaRows = zonaRows.filter(z => z.key === zonaFilter);
-            }
-
-            const totalVenta = branches.reduce((acc, r) => acc + r.ventaTotal, 0);
-            const totalMeta = branches.reduce((acc, r) => acc + r.metaAcum, 0);
-            const totalTrx = branches.reduce((acc, r) => acc + r.trxTotales, 0);
-            const totalDerivados = branches.reduce((acc, r) => acc + r.derivados, 0);
-            const totalConOferta = branches.reduce((acc, r) => acc + r.conOfertaAvSav, 0);
             const cumplPct = totalMeta > 0 ? (totalVenta / totalMeta) * 100 : 0;
             const tasaPct = totalConOferta > 0 ? (totalDerivados / totalConOferta) * 100 : 0;
+            const avgPctEnCero = sucursales.length > 0 ? sumPctEnCero / sucursales.length : 0;
 
-            const zoneDesc = selectedZona
-                ? `${zonaFilter === 'ALL' ? 'TODAS' : zonaFilter} (Filtrado: ${selectedZona})`
-                : (zonaFilter === 'ALL' ? 'TODAS' : zonaFilter);
+            const zonaLabel = AppState.avSelectedZona
+                ? `${AppState.avSelectedZona} (filtrado desde tabla)` : (AppState.avZonaFilter === 'ALL' ? 'TODAS' : AppState.avZonaFilter);  const elZonaInfo = document.getElementById('av-header-zona-info'); const elRowsCount = document.getElementById('av-header-rows-count'); if (elZonaInfo) elZonaInfo.textContent = `Zona: ${zonaLabel}`;
+            if (elRowsCount) elRowsCount.textContent = `${sucursales.length}${sucursales.length === 1 ? 'sucursal' : 'sucursales'}`;
 
-            document.getElementById('av-header-zona-info').textContent = `Zona: ${zoneDesc}`;
-            document.getElementById('av-header-rows-count').textContent = `${branches.length} sucursales`;
-            document.getElementById('av-hdr-actual-salon').textContent = formatCLP(totalVenta);
-            document.getElementById('av-hdr-meta-salon').textContent = formatCLP(totalMeta);
-            document.getElementById('av-hdr-cumpl').textContent = formatPct(cumplPct);
-            document.getElementById('av-hdr-trx').textContent = formatInt(totalTrx);
-            document.getElementById('av-hdr-derivados').textContent = formatCLP(totalDerivados);
-            document.getElementById('av-hdr-tasa').textContent = formatPct(tasaPct);
+            const elActual = document.getElementById('av-hdr-actual-salon');
+            const elMeta = document.getElementById('av-hdr-meta-salon');
+            const elCumpl = document.getElementById('av-hdr-cumpl');
+            const elTrx = document.getElementById('av-hdr-trx');
+            const elDeriv = document.getElementById('av-hdr-derivados');
+            const elTasa = document.getElementById('av-hdr-tasa');
 
-            const setAvKpi = (prefix, rec, line1, line2) => {
-                const elN = document.getElementById(`${prefix}-nombre`);
-                const elZ = document.getElementById(`${prefix}-zona`);
-                const elD = document.getElementById(`${prefix}-detail`);
-                if (!rec) {
-                    if (elN) elN.textContent = '-';
-                    if (elZ) elZ.textContent = 'Zona: -';
-                    if (elD) elD.textContent = line1;
-                    return;
-                }
-                if (elN) elN.textContent = rec.sucursal;
-                if (elZ) elZ.textContent = `Zona: ${rec.zona}`;
-                if (elD) elD.textContent = line2(rec);
+            if (elActual) elActual.textContent = formatCLP(totalVenta);
+            if (elMeta) elMeta.textContent = formatCLP(totalMeta);
+            if (elCumpl) elCumpl.textContent = formatPct(cumplPct);
+            if (elTrx) elTrx.textContent = formatInt(totalTrx);
+            if (elDeriv) elDeriv.textContent = formatCLP(totalDerivados);
+            if (elTasa) elTasa.textContent = formatPct(tasaPct);
+
+            const setKpi = (prefix, item, detailText) => {
+                const nEl = document.getElementById(`${prefix}-nombre`); const zEl = document.getElementById(`${prefix}-zona`);
+                const dEl = document.getElementById(`${prefix}-detail`); if (!item) { if (nEl) nEl.textContent = '-'; if (zEl) zEl.textContent = 'Zona: -'; if (dEl) dEl.textContent = detailText; return; } if (nEl) nEl.textContent = item.sucursal; if (zEl) zEl.textContent = `Zona: ${item.zona}`;
+                if (dEl) dEl.textContent = detailText;
             };
 
-            const byVenta = [...branches].sort((a, b) => b.ventaTotal - a.ventaTotal);
-            const byCumpl = [...branches].filter(r => r.metaAcum > 0).sort((a, b) => b.cumpMes - a.cumpMes);
-            const byDerivados = [...branches].sort((a, b) => b.derivados - a.derivados);
-            const byTasa = [...branches].filter(r => r.conOfertaAvSav > 0).sort((a, b) => {
-                const ta = a.conOfertaAvSav > 0 ? (a.derivados / a.conOfertaAvSav) : 0;
-                const tb = b.conOfertaAvSav > 0 ? (b.derivados / b.conOfertaAvSav) : 0;
-                return tb - ta;
-            });
+            if (sucursales.length === 0) {
+                setKpi('av-kpi1', null, 'Venta: $ 0 | Cumpl: 0.0%');
+                setKpi('av-kpi2', null, 'Cumpl: 0.0% | Venta: $ 0');
+                setKpi('av-kpi3', null, 'Derivados: $ 0 | %Tasa: 0.0%');
+                setKpi('av-kpi4', null, '%Tasa: 0.0% | Derivados: $ 0');
+            } else {
+                const maxVenta = [...sucursales].sort((a, b) => b.ventaTotal - a.ventaTotal)[0];
+                const maxCumpl = [...sucursales].sort((a, b) => b.cumpl - a.cumpl)[0];
+                const maxDeriv = [...sucursales].sort((a, b) => b.derivados - a.derivados)[0];
+                const maxTasa = [...sucursales].sort((a, b) => b.tasa - a.tasa)[0];
 
-            setAvKpi('av-kpi1', byVenta[0], 'Venta: $ 0 | Cumpl: 0.0%', r => `Venta: ${formatCLP(r.ventaTotal)} | Cumpl: ${formatPct(r.cumpMes)}`);
-            setAvKpi('av-kpi2', byCumpl[0] || byVenta[0], 'Cumpl: 0.0% | Venta: $ 0', r => `Cumpl: ${formatPct(r.cumpMes)} | Venta: ${formatCLP(r.ventaTotal)}`);
-            setAvKpi('av-kpi3', byDerivados[0], 'Derivados: $ 0 | %Tasa: 0.0%', r => {
-                const t = r.conOfertaAvSav > 0 ? (r.derivados / r.conOfertaAvSav) * 100 : 0;
-                return `Derivados: ${formatCLP(r.derivados)} | %Tasa: ${formatPct(t)}`;
-            });
-            setAvKpi('av-kpi4', byTasa[0], '%Tasa: 0.0% | Derivados: $ 0', r => {
-                const t = r.conOfertaAvSav > 0 ? (r.derivados / r.conOfertaAvSav) * 100 : 0;
-                return `%Tasa: ${formatPct(t)} | Derivados: ${formatCLP(r.derivados)}`;
-            });
+                setKpi('av-kpi1', maxVenta, `Venta: ${formatCLP(maxVenta.ventaTotal)} \vert{} Cumpl:${formatPct(maxVenta.cumpl)}`);
+                setKpi('av-kpi2', maxCumpl, `Cumpl: ${formatPct(maxCumpl.cumpl)} \vert{} Venta:${formatCLP(maxCumpl.ventaTotal)}`);
+                setKpi('av-kpi3', maxDeriv, `Derivados: ${formatCLP(maxDeriv.derivados)} \vert{} \%Tasa:${formatPct(maxDeriv.tasa)}`);
+                setKpi('av-kpi4', maxTasa, `%Tasa: ${formatPct(maxTasa.tasa)} \vert{} Derivados:${formatCLP(maxTasa.derivados)}`);
+            }
+
+            const btnClearZona = document.getElementById('av-zonas-btn-clear-highlight');
+            if (btnClearZona) btnClearZona.classList.toggle('hidden', !AppState.avSelectedZona);
+
+            syncSortControls('av-zonas-sort-key', 'av-zonas-sort-dir', AppState.avZonasSort);
+            updateSortIndicators('.avz-sortable', AppState.avZonasSort);
 
             const zonasTbody = document.getElementById('av-zonas-tbody');
             const zonasTfoot = document.getElementById('av-zonas-tfoot');
-            if (zonasTbody && zonasTfoot) {
-                if (zonaRows.length === 0) {
-                    zonasTbody.innerHTML = `<tr><td colspan="8" class="py-6 text-center text-slate-400">Sin datos de zonas AV/SAV</td></tr>`;
-                    zonasTfoot.innerHTML = '';
+            if (zonasTbody) {
+                if (zonasRows.length === 0) {
+                    zonasTbody.innerHTML = `<tr><td colspan="8" class="py-6 text-center text-slate-400">Sin datos de zonas para el filtro seleccionado.</td></tr>`;
                 } else {
-                    const sortedZonas = sortItemsCustom(zonaRows, AppState.avZonasSort, ['label']);
-                    updateSortIndicators('.avz-sortable', AppState.avZonasSort);
-                    syncSortControls('av-zonas-sort-key', 'av-zonas-sort-dir', AppState.avZonasSort);
-
-                    zonasTbody.innerHTML = sortedZonas.map(z => {
-                        const isSelected = selectedZona && selectedZona === z.key;
-                        const rowCls = isSelected
-                            ? 'selected-row cursor-pointer transition-colors'
-                            : 'hover:bg-blue-50/60 dark:hover:bg-slate-800/60 cursor-pointer transition-colors';
+                    zonasTbody.innerHTML = zonasRows.map(z => {
+                        const isSelected = AppState.avSelectedZona === z.label;
                         return `
-                            <tr data-av-zona="${z.key}" class="${rowCls}">
-                                <td class="py-2 px-3 font-bold text-[#0b2545] dark:text-blue-300 text-center">${z.label}</td>
-                                <td class="py-2 px-3 text-center tabular-nums font-semibold">${formatCLP(z.ventaTotal)}</td>
-                                <td class="py-2 px-3 text-center tabular-nums">${formatCLP(z.metaAcum)}</td>
-                                <td class="py-2 px-3 text-center tabular-nums font-bold ${z.cumpl >= 100 ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-800 dark:text-slate-200'}">${formatPct(z.cumpl)}</td>
-                                <td class="py-2 px-3 text-center tabular-nums">${formatInt(z.trxTotales)}</td>
-                                <td class="py-2 px-3 text-center tabular-nums">${formatCLP(z.derivados)}</td>
-                                <td class="py-2 px-3 text-center tabular-nums font-semibold text-indigo-700 dark:text-indigo-300">${formatPct(z.tasa)}</td>
-                                <td class="py-2 px-3 text-center tabular-nums">${formatPct(z.pctEnCero)}</td>
+                            <tr data-av-zona-row="${z.label}" title="Clic para filtrar sucursales de ${z.label}" class="cursor-pointer transition-colors ${isSelected ? 'selected-row font-semibold' : 'hover:bg-blue-50/70 dark:hover:bg-slate-800/60'}">
+                                <td class="py-2.5 px-3 text-center font-bold text-[#0b2545] dark:text-blue-300">${z.label}</td>
+                                <td class="py-2.5 px-3 text-center tabular-nums font-semibold">${formatCLP(z.ventaTotal)}</td>
+                                <td class="py-2.5 px-3 text-center tabular-nums">${formatCLP(z.metaAcum)}</td>
+                                <td class="py-2.5 px-3 text-center tabular-nums font-bold ${z.cumpl >= 100 ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-800 dark:text-slate-200'}">${formatPct(z.cumpl)}</td>
+                                <td class="py-2.5 px-3 text-center tabular-nums">${formatInt(z.trxTotales)}</td>
+                                <td class="py-2.5 px-3 text-center tabular-nums font-semibold">${formatCLP(z.derivados)}</td>
+                                <td class="py-2.5 px-3 text-center tabular-nums font-semibold text-blue-700 dark:text-blue-300">${formatPct(z.tasa)}</td>
+                                <td class="py-2.5 px-3 text-center tabular-nums">${formatPct(z.pctEnCero)}</td>
                             </tr>
                         `;
                     }).join('');
 
-                    zonasTbody.querySelectorAll('tr[data-av-zona]').forEach(tr => {
+                    zonasTbody.querySelectorAll('tr[data-av-zona-row]').forEach(tr => {
                         tr.addEventListener('click', () => {
-                            const clickedZona = tr.getAttribute('data-av-zona') || '';
+                            const clickedZona = tr.getAttribute('data-av-zona-row') || '';
                             AppState.avSelectedZona = AppState.avSelectedZona === clickedZona ? '' : clickedZona;
                             renderAvSavTab();
                         });
                     });
-
-                    const avgPctCeroZonas = zonaRows.length > 0
-                        ? zonaRows.reduce((s, x) => s + x.pctEnCero, 0) / zonaRows.length
-                        : 0;
-
-                    zonasTfoot.innerHTML = `
-                        <tr>
-                            <td class="py-2.5 px-3 text-center">TOTAL</td>
-                            <td class="py-2.5 px-3 text-center tabular-nums">${formatCLP(totalVenta)}</td>
-                            <td class="py-2.5 px-3 text-center tabular-nums">${formatCLP(totalMeta)}</td>
-                            <td class="py-2.5 px-3 text-center tabular-nums text-emerald-700 dark:text-emerald-400">${formatPct(cumplPct)}</td>
-                            <td class="py-2.5 px-3 text-center tabular-nums">${formatInt(totalTrx)}</td>
-                            <td class="py-2.5 px-3 text-center tabular-nums">${formatCLP(totalDerivados)}</td>
-                            <td class="py-2.5 px-3 text-center tabular-nums text-indigo-700 dark:text-indigo-300">${formatPct(tasaPct)}</td>
-                            <td class="py-2.5 px-3 text-center tabular-nums">${formatPct(avgPctCeroZonas)}</td>
-                        </tr>
-                    `;
                 }
             }
 
-            const sucTbody = document.getElementById('av-suc-tbody');
-            const sucTfoot = document.getElementById('av-suc-tfoot');
-            if (sucTbody && sucTfoot) {
-                if (branches.length === 0) {
-                    sucTbody.innerHTML = `<tr><td colspan="9" class="py-6 text-center text-slate-400">Sin datos de sucursales AV/SAV</td></tr>`;
-                    sucTfoot.innerHTML = '';
-                } else {
-                    const enrichedBranches = branches.map(b => ({
-                        ...b,
-                        cumpl: b.cumpMes,
-                        tasa: b.conOfertaAvSav > 0 ? (b.derivados / b.conOfertaAvSav) * 100 : 0
-                    }));
-                    const sortedBranches = sortItemsCustom(enrichedBranches, AppState.avSucSort, ['sucursal', 'zona']);
-                    updateSortIndicators('.avs-sortable', AppState.avSucSort);
-                    syncSortControls('av-suc-sort-key', 'av-suc-sort-dir', AppState.avSucSort);
-
-                    sucTbody.innerHTML = sortedBranches.map(b => {
-                        const isRowSelected = AppState.avSelectedSucursal && AppState.avSelectedSucursal === b.sucursal;
-                        const rowCls = isRowSelected
-                            ? 'selected-row cursor-pointer transition-colors'
-                            : 'hover:bg-blue-50/60 dark:hover:bg-slate-800/60 cursor-pointer transition-colors';
-                        return `
-                            <tr data-av-suc="${b.sucursal.replace(/"/g, '&quot;')}" class="${rowCls}">
-                                <td class="py-2 px-3 font-semibold text-slate-800 dark:text-slate-100 text-center">${b.sucursal}</td>
-                                <td class="py-2 px-3 text-center"><span class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[11px] font-semibold">${b.zona}</span></td>
-                                <td class="py-2 px-3 text-center tabular-nums font-semibold">${formatCLP(b.ventaTotal)}</td>
-                                <td class="py-2 px-3 text-center tabular-nums">${formatCLP(b.metaAcum)}</td>
-                                <td class="py-2 px-3 text-center tabular-nums font-bold ${b.cumpMes >= 100 ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-800 dark:text-slate-200'}">${formatPct(b.cumpMes)}</td>
-                                <td class="py-2 px-3 text-center tabular-nums">${formatInt(b.trxTotales)}</td>
-                                <td class="py-2 px-3 text-center tabular-nums">${formatCLP(b.derivados)}</td>
-                                <td class="py-2 px-3 text-center tabular-nums font-semibold text-indigo-700 dark:text-indigo-300">${formatPct(b.tasa)}</td>
-                                <td class="py-2 px-3 text-center tabular-nums">${formatPct(b.pctEnCero)}</td>
-                            </tr>
-                        `;
-                    }).join('');
-
-                    sucTbody.querySelectorAll('tr[data-av-suc]').forEach(tr => {
-                        tr.addEventListener('click', () => {
-                            toggleBranchRowHighlight('av', tr.getAttribute('data-av-suc') || '');
-                        });
-                    });
-
-                    const avgPctCeroSuc = branches.length > 0
-                        ? branches.reduce((s, x) => s + x.pctEnCero, 0) / branches.length
-                        : 0;
-
-                    sucTfoot.innerHTML = `
-                        <tr>
-                            <td class="py-2.5 px-3 text-center">TOTAL</td>
-                            <td class="py-2.5 px-3 text-center">${selectedZona || (zonaFilter === 'ALL' ? 'TODAS' : zonaFilter)}</td>
-                            <td class="py-2.5 px-3 text-center tabular-nums">${formatCLP(totalVenta)}</td>
-                            <td class="py-2.5 px-3 text-center tabular-nums">${formatCLP(totalMeta)}</td>
-                            <td class="py-2.5 px-3 text-center tabular-nums text-emerald-700 dark:text-emerald-400">${formatPct(cumplPct)}</td>
-                            <td class="py-2.5 px-3 text-center tabular-nums">${formatInt(totalTrx)}</td>
-                            <td class="py-2.5 px-3 text-center tabular-nums">${formatCLP(totalDerivados)}</td>
-                            <td class="py-2.5 px-3 text-center tabular-nums text-indigo-700 dark:text-indigo-300">${formatPct(tasaPct)}</td>
-                            <td class="py-2.5 px-3 text-center tabular-nums">${formatPct(avgPctCeroSuc)}</td>
-                        </tr>
-                    `;
-                }
+            if (zonasTfoot) {
+                zonasTfoot.innerHTML = `
+                    <tr>
+                        <td class="py-2.5 px-3 text-center">TOTAL</td>
+                        <td class="py-2.5 px-3 text-center tabular-nums">${formatCLP(totalVenta)}</td>
+                        <td class="py-2.5 px-3 text-center tabular-nums">${formatCLP(totalMeta)}</td>
+                        <td class="py-2.5 px-3 text-center tabular-nums text-emerald-700 dark:text-emerald-400">${formatPct(cumplPct)}</td>
+                        <td class="py-2.5 px-3 text-center tabular-nums">${formatInt(totalTrx)}</td>
+                        <td class="py-2.5 px-3 text-center tabular-nums">${formatCLP(totalDerivados)}</td>
+                        <td class="py-2.5 px-3 text-center tabular-nums text-blue-700 dark:text-blue-300">${formatPct(tasaPct)}</td>
+                        <td class="py-2.5 px-3 text-center tabular-nums">${formatPct(avgPctEnCero)}</td>
+                    </tr>
+                `;
             }
 
-            renderTop5List(
-                'av-top5-venta',
-                byVenta.map(b => ({ label: b.sucursal, sub: `Zona: ${b.zona}`, val: b.ventaTotal })),
-                item => formatCLP(item.val),
-                item => item.sub
-            );
-
-            renderTop5List(
-                'av-top5-derivados',
-                byDerivados.map(b => ({ label: b.sucursal, sub: `Zona: ${b.zona}`, val: b.derivados })),
-                item => formatCLP(item.val),
-                item => item.sub
-            );
-
-            renderTop5List(
-                'av-top5-tasa-pct',
-                byTasa.map(b => {
-                    const tasa = b.conOfertaAvSav > 0 ? (b.derivados / b.conOfertaAvSav) * 100 : 0;
-                    return { label: b.sucursal, sub: `Zona: ${b.zona} | Deriv: ${formatCLP(b.derivados)}`, val: tasa };
-                }),
-                item => formatPct(item.val),
-                item => item.sub
-            );
-        }
-
-        /* =========================================================================
-           2. LÓGICA Y RENDERIZADO: PESTAÑA CAPTACIÓN SUCURSAL/ZONA
-           ========================================================================= */
-        function computeZonaSummaryForCaptacion(rows) {
-            const branches = rows.filter(r => !r.isZonaOrTotal);
-            const map = new Map();
-            const zonaOrder = ['SANTIAGO', 'CENTRO', 'NORTE', 'SUR'];
-            zonaOrder.forEach(z => {
-                map.set(z, {
-                    key: z,
-                    label: z,
-                    num: 0,
-                    metaAcumulada: 0,
-                    ofTotales: 0,
-                    ofAcep: 0,
-                    pctEfectSum: 0,
-                    pctEfectCount: 0
-                });
-            });
-
-            branches.forEach(b => {
-                const z = ZONA_ONLY_SET.has(b.zona) ? b.zona : 'SIN ZONA';
-                if (!map.has(z)) {
-                    map.set(z, {
-                        key: z,
-                        label: z,
-                        num: 0,
-                        metaAcumulada: 0,
-                        ofTotales: 0,
-                        ofAcep: 0,
-                        pctEfectSum: 0,
-                        pctEfectCount: 0
-                    });
-                }
-                const item = map.get(z);
-                item.num += b.num;
-                item.metaAcumulada += b.metaAcumulada;
-                item.ofTotales += b.ofTotales;
-                item.ofAcep += b.ofAcep;
-                item.pctEfectSum += b.pctEfect;
-                item.pctEfectCount += 1;
-            });
-
-            return Array.from(map.values()).map(item => ({
-                ...item,
-                cumpl: item.metaAcumulada > 0 ? (item.num / item.metaAcumulada) * 100 : 0,
-                aceptacionPct: item.ofTotales > 0 ? (item.ofAcep / item.ofTotales) * 100 : 0,
-                efectividadPct: item.pctEfectCount > 0 ? (item.pctEfectSum / item.pctEfectCount) : 0
-            })).filter(item => item.num > 0 || item.metaAcumulada > 0 || item.ofTotales > 0 || ZONA_ONLY_SET.has(item.key));
-        }
-
-        function renderCaptacionTab() {
-            const allRows = AppState.captacionRows || [];
-            const zonaFilter = AppState.capZonaFilter;
-            const selectedZona = AppState.capSelectedZona;
-
-            const zonaBtnClear = document.getElementById('cap-zonas-btn-clear-highlight');
-            if (zonaBtnClear) zonaBtnClear.classList.toggle('hidden', !selectedZona);
-
-            const pillEl = document.getElementById('cap-suc-active-filter-pill');
+            const pillEl = document.getElementById('av-suc-active-filter-pill');
+            const btnClearRow = document.getElementById('av-btn-clear-row-highlight');
             if (pillEl) {
-                if (selectedZona) {
-                    pillEl.textContent = `Zona: ${selectedZona}`;
+                if (AppState.avSelectedZona) {
+                    pillEl.textContent = `Zona: ${AppState.avSelectedZona}`;
                     pillEl.classList.remove('hidden');
                 } else {
                     pillEl.textContent = '';
                     pillEl.classList.add('hidden');
                 }
             }
+            if (btnClearRow) btnClearRow.classList.toggle('hidden', !AppState.avSelectedSucursal);
 
-            const rowHighlightBtn = document.getElementById('cap-btn-clear-row-highlight');
-            if (rowHighlightBtn) rowHighlightBtn.classList.toggle('hidden', !AppState.capSelectedSucursal);
+            syncSortControls('av-suc-sort-key', 'av-suc-sort-dir', AppState.avSucSort);
+            updateSortIndicators('.avs-sortable', AppState.avSucSort);
 
-            const allBranches = allRows.filter(r => !r.isZonaOrTotal);
-            let branches = zonaFilter === 'ALL'
-                ? allBranches
-                : allBranches.filter(r => r.zona === zonaFilter);
+            const sortedSucursales = sortItemsCustom(sucursales, AppState.avSucSort, ['sucursal', 'zona']);
+            const sucTbody = document.getElementById('av-suc-tbody');
+            const sucTfoot = document.getElementById('av-suc-tfoot');
 
-            if (selectedZona) {
-                branches = branches.filter(r => r.zona === selectedZona);
-            }
-
-            let zonaRows = computeZonaSummaryForCaptacion(allRows);
-            if (zonaFilter !== 'ALL') {
-                zonaRows = zonaRows.filter(z => z.key === zonaFilter);
-            }
-
-            const totalNum = branches.reduce((acc, r) => acc + r.num, 0);
-            const totalMeta = branches.reduce((acc, r) => acc + r.metaAcumulada, 0);
-            const totalOfTotales = branches.reduce((acc, r) => acc + r.ofTotales, 0);
-            const totalOfAcep = branches.reduce((acc, r) => acc + r.ofAcep, 0);
-            const cumplPct = totalMeta > 0 ? (totalNum / totalMeta) * 100 : 0;
-            const aceptPct = totalOfTotales > 0 ? (totalOfAcep / totalOfTotales) * 100 : 0;
-            const efectPct = branches.length > 0
-                ? branches.reduce((acc, r) => acc + r.pctEfect, 0) / branches.length
-                : 0;
-
-            const zoneDesc = selectedZona
-                ? `${zonaFilter === 'ALL' ? 'TODAS' : zonaFilter} (Filtrado: ${selectedZona})`
-                : (zonaFilter === 'ALL' ? 'TODAS' : zonaFilter);
-
-            document.getElementById('cap-header-zona-info').textContent = `Zona: ${zoneDesc}`;
-            document.getElementById('cap-header-rows-count').textContent = `${branches.length} sucursales`;
-            document.getElementById('cap-hdr-tr-salon').textContent = formatInt(totalNum);
-            document.getElementById('cap-hdr-meta').textContent = formatInt(totalMeta);
-            document.getElementById('cap-hdr-cumpl').textContent = formatPct(cumplPct);
-            document.getElementById('cap-hdr-ofertas-tr').textContent = formatInt(totalOfTotales);
-            document.getElementById('cap-hdr-aceptacion').textContent = formatPct(aceptPct);
-            document.getElementById('cap-hdr-efectividad').textContent = formatPct(efectPct);
-
-            const setCapKpi = (prefix, rec, line1, line2) => {
-                const elN = document.getElementById(`${prefix}-nombre`);
-                const elZ = document.getElementById(`${prefix}-zona`);
-                const elD = document.getElementById(`${prefix}-detail`);
-                if (!rec) {
-                    if (elN) elN.textContent = '-';
-                    if (elZ) elZ.textContent = 'Zona: -';
-                    if (elD) elD.textContent = line1;
-                    return;
-                }
-                if (elN) elN.textContent = rec.sucursal;
-                if (elZ) elZ.textContent = `Zona: ${rec.zona}`;
-                if (elD) elD.textContent = line2(rec);
-            };
-
-            const byCapta = [...branches].sort((a, b) => b.num - a.num);
-            const byCumpl = [...branches].filter(r => r.metaAcumulada > 0).sort((a, b) => b.cumpAcum - a.cumpAcum);
-            const byVisitas = [...branches].sort((a, b) => b.ofTotales - a.ofTotales);
-            const byAcept = [...branches].filter(r => r.ofTotales > 0).sort((a, b) => b.pctAcep - a.pctAcep);
-
-            setCapKpi('cap-kpi1', byCapta[0], 'N°: 0 | Cumpl: 0.0%', r => `N°: ${formatInt(r.num)} | Cumpl: ${formatPct(r.cumpAcum)}`);
-            setCapKpi('cap-kpi2', byCumpl[0] || byCapta[0], 'Cumpl: 0.0% | N°: 0', r => `Cumpl: ${formatPct(r.cumpAcum)} | N°: ${formatInt(r.num)}`);
-            setCapKpi('cap-kpi3', byVisitas[0], 'Ofertas TR: 0 | % Acept: 0.0%', r => `Ofertas TR: ${formatInt(r.ofTotales)} | % Acept: ${formatPct(r.pctAcep)}`);
-            setCapKpi('cap-kpi4', byAcept[0], '% Acept: 0.0% | Ofertas TR: 0', r => `% Acept: ${formatPct(r.pctAcep)} | Ofertas TR: ${formatInt(r.ofTotales)}`);
-
-            const zonasTbody = document.getElementById('cap-zonas-tbody');
-            const zonasTfoot = document.getElementById('cap-zonas-tfoot');
-            if (zonasTbody && zonasTfoot) {
-                if (zonaRows.length === 0) {
-                    zonasTbody.innerHTML = `<tr><td colspan="8" class="py-6 text-center text-slate-400">Sin datos de zonas CAPTAS</td></tr>`;
-                    zonasTfoot.innerHTML = '';
+            if (sucTbody) {
+                if (sortedSucursales.length === 0) {
+                    sucTbody.innerHTML = `<tr><td colspan="9" class="py-6 text-center text-slate-400">Sin datos de sucursales para el filtro seleccionado.</td></tr>`;
                 } else {
-                    const sortedZonas = sortItemsCustom(zonaRows, AppState.capZonasSort, ['label']);
-                    updateSortIndicators('.capz-sortable', AppState.capZonasSort);
-                    syncSortControls('cap-zonas-sort-key', 'cap-zonas-sort-dir', AppState.capZonasSort);
-
-                    zonasTbody.innerHTML = sortedZonas.map(z => {
-                        const isSelected = selectedZona && selectedZona === z.key;
-                        const rowCls = isSelected
-                            ? 'selected-row cursor-pointer transition-colors'
-                            : 'hover:bg-blue-50/60 dark:hover:bg-slate-800/60 cursor-pointer transition-colors';
+                    sucTbody.innerHTML = sortedSucursales.map(s => {
+                        const isSelected = AppState.avSelectedSucursal === s.sucursal;
                         return `
-                            <tr data-cap-zona="${z.key}" class="${rowCls}">
-                                <td class="py-2 px-3 font-bold text-[#0b2545] dark:text-blue-300 text-center">${z.label}</td>
-                                <td class="py-2 px-3 text-center tabular-nums font-semibold">${formatInt(z.num)}</td>
-                                <td class="py-2 px-3 text-center tabular-nums">${formatInt(z.metaAcumulada)}</td>
-                                <td class="py-2 px-3 text-center tabular-nums font-bold ${z.cumpl >= 100 ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-800 dark:text-slate-200'}">${formatPct(z.cumpl)}</td>
-                                <td class="py-2 px-3 text-center tabular-nums">${formatInt(z.ofTotales)}</td>
-                                <td class="py-2 px-3 text-center tabular-nums">${formatInt(z.ofAcep)}</td>
-                                <td class="py-2 px-3 text-center tabular-nums font-semibold text-indigo-700 dark:text-indigo-300">${formatPct(z.aceptacionPct)}</td>
-                                <td class="py-2 px-3 text-center tabular-nums">${formatPct(z.efectividadPct)}</td>
-                            </tr>
-                        `;
-                    }).join('');
-
-                    zonasTbody.querySelectorAll('tr[data-cap-zona]').forEach(tr => {
-                        tr.addEventListener('click', () => {
-                            const clickedZona = tr.getAttribute('data-cap-zona') || '';
-                            AppState.capSelectedZona = AppState.capSelectedZona === clickedZona ? '' : clickedZona;
-                            renderCaptacionTab();
-                        });
-                    });
-
-                    const avgEfectZonas = zonaRows.length > 0
-                        ? zonaRows.reduce((s, x) => s + x.efectividadPct, 0) / zonaRows.length
-                        : 0;
-
-                    zonasTfoot.innerHTML = `
-                        <tr>
-                            <td class="py-2.5 px-3 text-center">TOTAL</td>
-                            <td class="py-2.5 px-3 text-center tabular-nums">${formatInt(totalNum)}</td>
-                            <td class="py-2.5 px-3 text-center tabular-nums">${formatInt(totalMeta)}</td>
-                            <td class="py-2.5 px-3 text-center tabular-nums text-emerald-700 dark:text-emerald-400">${formatPct(cumplPct)}</td>
-                            <td class="py-2.5 px-3 text-center tabular-nums">${formatInt(totalOfTotales)}</td>
-                            <td class="py-2.5 px-3 text-center tabular-nums">${formatInt(totalOfAcep)}</td>
-                            <td class="py-2.5 px-3 text-center tabular-nums text-indigo-700 dark:text-indigo-300">${formatPct(aceptPct)}</td>
-                            <td class="py-2.5 px-3 text-center tabular-nums">${formatPct(avgEfectZonas)}</td>
-                        </tr>
-                    `;
-                }
-            }
-
-            const sucTbody = document.getElementById('cap-suc-tbody');
-            const sucTfoot = document.getElementById('cap-suc-tfoot');
-            if (sucTbody && sucTfoot) {
-                if (branches.length === 0) {
-                    sucTbody.innerHTML = `<tr><td colspan="8" class="py-6 text-center text-slate-400">Sin datos de sucursales CAPTAS</td></tr>`;
-                    sucTfoot.innerHTML = '';
-                } else {
-                    const enrichedBranches = branches.map(b => ({
-                        ...b,
-                        cumpl: b.cumpAcum,
-                        aceptacionPct: b.pctAcep,
-                        efectividadPct: b.pctEfect
-                    }));
-                    const sortedBranches = sortItemsCustom(enrichedBranches, AppState.capSucSort, ['sucursal']);
-                    updateSortIndicators('.caps-sortable', AppState.capSucSort);
-                    syncSortControls('cap-suc-sort-key', 'cap-suc-sort-dir', AppState.capSucSort);
-
-                    sucTbody.innerHTML = sortedBranches.map(b => {
-                        const isRowSelected = AppState.capSelectedSucursal && AppState.capSelectedSucursal === b.sucursal;
-                        const rowCls = isRowSelected
-                            ? 'selected-row cursor-pointer transition-colors'
-                            : 'hover:bg-blue-50/60 dark:hover:bg-slate-800/60 cursor-pointer transition-colors';
-                        return `
-                            <tr data-cap-suc="${b.sucursal.replace(/"/g, '&quot;')}" class="${rowCls}">
-                                <td class="py-2 px-3 font-semibold text-slate-800 dark:text-slate-100 text-center">${b.sucursal}</td>
-                                <td class="py-2 px-3 text-center tabular-nums font-semibold">${formatInt(b.num)}</td>
-                                <td class="py-2 px-3 text-center tabular-nums">${formatInt(b.metaAcumulada)}</td>
-                                <td class="py-2 px-3 text-center tabular-nums font-bold ${b.cumpAcum >= 100 ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-800 dark:text-slate-200'}">${formatPct(b.cumpAcum)}</td>
-                                <td class="py-2 px-3 text-center tabular-nums">${formatInt(b.ofTotales)}</td>
-                                <td class="py-2 px-3 text-center tabular-nums">${formatInt(b.ofAcep)}</td>
-                                <td class="py-2 px-3 text-center tabular-nums font-semibold text-indigo-700 dark:text-indigo-300">${formatPct(b.pctAcep)}</td>
-                                <td class="py-2 px-3 text-center tabular-nums">${formatPct(b.pctEfect)}</td>
-                            </tr>
-                        `;
-                    }).join('');
-
-                    sucTbody.querySelectorAll('tr[data-cap-suc]').forEach(tr => {
-                        tr.addEventListener('click', () => {
-                            toggleBranchRowHighlight('cap', tr.getAttribute('data-cap-suc') || '');
-                        });
-                    });
-
-                    sucTfoot.innerHTML = `
-                        <tr>
-                            <td class="py-2.5 px-3 text-center">TOTAL</td>
-                            <td class="py-2.5 px-3 text-center tabular-nums">${formatInt(totalNum)}</td>
-                            <td class="py-2.5 px-3 text-center tabular-nums">${formatInt(totalMeta)}</td>
-                            <td class="py-2.5 px-3 text-center tabular-nums text-emerald-700 dark:text-emerald-400">${formatPct(cumplPct)}</td>
-                            <td class="py-2.5 px-3 text-center tabular-nums">${formatInt(totalOfTotales)}</td>
-                            <td class="py-2.5 px-3 text-center tabular-nums">${formatInt(totalOfAcep)}</td>
-                            <td class="py-2.5 px-3 text-center tabular-nums text-indigo-700 dark:text-indigo-300">${formatPct(aceptPct)}</td>
-                            <td class="py-2.5 px-3 text-center tabular-nums">${formatPct(efectPct)}</td>
-                        </tr>
-                    `;
-                }
-            }
-
-            renderTop5List(
-                'cap-top5-capta',
-                byCapta.map(b => ({ label: b.sucursal, sub: `Zona: ${b.zona}`, val: b.num })),
-                item => formatInt(item.val),
-                item => item.sub
-            );
-
-            renderTop5List(
-                'cap-top5-aceptacion',
-                byAcept.map(b => ({ label: b.sucursal, sub: `Zona: ${b.zona} | Of. Acep: ${formatInt(b.ofAcep)}`, val: b.pctAcep })),
-                item => formatPct(item.val),
-                item => item.sub
-            );
-
-            const byEfect = [...branches].sort((a, b) => b.pctEfect - a.pctEfect);
-            renderTop5List(
-                'cap-top5-efect',
-                byEfect.map(b => ({ label: b.sucursal, sub: `Zona: ${b.zona}`, val: b.pctEfect })),
-                item => formatPct(item.val),
-                item => item.sub
-            );
-        }
-
-        /* =========================================================================
-           3. LÓGICA Y RENDERIZADO: PESTAÑA DETALLE SUPERVISOR/VENDEDOR
-           ========================================================================= */
-        function getSelectedSupervisoresList() {
-            return Array.isArray(AppState.filters.supervisores) ? AppState.filters.supervisores : [];
-        }
-
-        function updateSupervisorDropdownLabel() {
-            const labelEl = document.getElementById('supervisor-dropdown-label');
-            if (!labelEl) return;
-            const selected = getSelectedSupervisoresList();
-            if (selected.length === 0) {
-                labelEl.textContent = 'Todos los Supervisores';
-            } else if (selected.length === 1) {
-                labelEl.textContent = selected[0];
-            } else {
-                labelEl.textContent = `${selected.length} supervisores seleccionados`;
-            }
-        }
-
-        function renderSupervisorDropdownOptions() {
-            const listEl = document.getElementById('supervisor-options-list');
-            const searchEl = document.getElementById('supervisor-dropdown-search');
-            if (!listEl) return;
-
-            const query = normalizeText(searchEl?.value || '');
-            const selectedSet = new Set(getSelectedSupervisoresList());
-
-            const baseRows = AppState.records.filter(r => {
-                const matchZona = AppState.filters.zona === 'ALL' || r.zona === AppState.filters.zona;
-                const matchSuc = AppState.filters.sucursal === 'ALL' || r.sucursal === AppState.filters.sucursal;
-                const matchFecha = !AppState.hasDateColumn || AppState.filters.fecha === 'ALL' || r.fecha === AppState.filters.fecha;
-                return matchZona && matchSuc && matchFecha;
-            });
-
-            const supervisors = Array.from(new Set(baseRows.map(r => r.supervisor)))
-                .sort((a, b) => a.localeCompare(b, 'es'))
-                .filter(sup => !query || normalizeText(sup).includes(query));
-
-            if (supervisors.length === 0) {
-                listEl.innerHTML = '<div class="py-2 px-2 text-slate-400 text-center">Sin supervisores</div>';
-                return;
-            }
-
-            listEl.innerHTML = supervisors.map(sup => {
-                const checked = selectedSet.has(sup) ? 'checked' : '';
-                const safeVal = sup.replace(/"/g, '&quot;');
-                return `
-                    <label class="flex items-center gap-2 px-2 py-1.5 rounded hover:bg-slate-100 dark:hover:bg-slate-700/70 cursor-pointer select-none">
-                        <input type="checkbox" value="${safeVal}" ${checked} class="sup-option-checkbox rounded border-slate-300 text-[#0b2545] focus:ring-[#0b2545]">
-                        <span class="text-slate-800 dark:text-slate-100 font-medium break-words">${sup}</span>
-                    </label>
-                `;
-            }).join('');
-
-            listEl.querySelectorAll('.sup-option-checkbox').forEach(cb => {
-                cb.addEventListener('change', () => {
-                    const val = cb.value;
-                    const current = new Set(getSelectedSupervisoresList());
-                    if (cb.checked) current.add(val);
-                    else current.delete(val);
-                    AppState.filters.supervisores = Array.from(current);
-                    AppState.aviPagination.currentPage = 1;
-                    updateSupervisorDropdownLabel();
-                    applyFiltersAndRender();
-                });
-            });
-        }
-
-        function populateFilters() {
-            const zonaSelect = document.getElementById('filter-zona');
-            const sucSelect = document.getElementById('filter-sucursal');
-            const fechaContainer = document.getElementById('filter-fecha-container');
-            const fechaSelect = document.getElementById('filter-fecha');
-
-            const prevZona = zonaSelect.value || 'ALL';
-            const prevSuc = sucSelect.value || 'ALL';
-            const prevFecha = fechaSelect.value || 'ALL';
-
-            const zonas = Array.from(new Set(AppState.records.map(r => r.zona))).sort((a, b) => a.localeCompare(b, 'es'));
-            zonaSelect.innerHTML = '<option value="ALL">Todas las Zonas</option>' +
-                zonas.map(z => `<option value="${z}">${z}</option>`).join('');
-            zonaSelect.value = zonas.includes(prevZona) ? prevZona : 'ALL';
-            AppState.filters.zona = zonaSelect.value;
-
-            const sucursales = Array.from(new Set(
-                AppState.records
-                    .filter(r => AppState.filters.zona === 'ALL' || r.zona === AppState.filters.zona)
-                    .map(r => r.sucursal)
-            )).sort((a, b) => a.localeCompare(b, 'es'));
-            sucSelect.innerHTML = '<option value="ALL">Todas las Sucursales</option>' +
-                sucursales.map(s => `<option value="${s}">${s}</option>`).join('');
-            sucSelect.value = sucursales.includes(prevSuc) ? prevSuc : 'ALL';
-            AppState.filters.sucursal = sucSelect.value;
-
-            const validSupSet = new Set(
-                AppState.records
-                    .filter(r => (AppState.filters.zona === 'ALL' || r.zona === AppState.filters.zona) &&
-                                 (AppState.filters.sucursal === 'ALL' || r.sucursal === AppState.filters.sucursal))
-                    .map(r => r.supervisor)
-            );
-            AppState.filters.supervisores = getSelectedSupervisoresList().filter(s => validSupSet.has(s));
-            updateSupervisorDropdownLabel();
-            renderSupervisorDropdownOptions();
-
-            if (AppState.hasDateColumn) {
-                const fechas = Array.from(new Set(AppState.records.map(r => r.fecha).filter(Boolean))).sort();
-                fechaContainer.classList.remove('hidden');
-                fechaSelect.innerHTML = '<option value="ALL">Todos los Cortes / Fechas</option>' +
-                    fechas.map(f => `<option value="${f}">${f}</option>`).join('');
-                fechaSelect.value = fechas.includes(prevFecha) ? prevFecha : 'ALL';
-                AppState.filters.fecha = fechaSelect.value;
-            } else {
-                fechaContainer.classList.add('hidden');
-                fechaSelect.value = 'ALL';
-                AppState.filters.fecha = 'ALL';
-            }
-        }
-
-        function aggregateVendors(records) {
-            const vendorMap = new Map();
-            records.forEach(rec => {
-                const key = `${rec.nombre}||${rec.sucursal}||${rec.supervisor}`;
-                if (!vendorMap.has(key)) {
-                    vendorMap.set(key, {
-                        nombre: rec.nombre,
-                        cajero: rec.cajero,
-                        zona: rec.zona,
-                        sucursal: rec.sucursal,
-                        supervisor: rec.supervisor,
-                        supervisorText: rec.supervisor,
-                        numAvances: 0,
-                        numSAV: 0,
-                        montoAvances: 0,
-                        montoSAV: 0,
-                        montoDerivados: 0,
-                        ofertasTR: 0,
-                        aceptadasTR: 0,
-                        activadasTR: 0,
-                        clientesDisponible: 0,
-                        visitasOfTotal: 0,
-                        ventaTotal: 0,
-                        cantidadTotal: 0,
-                        cdp: 0
-                    });
-                }
-                const item = vendorMap.get(key);
-                item.numAvances += rec.numAvances;
-                item.numSAV += rec.numSAV;
-                item.montoAvances += rec.montoAvances;
-                item.montoSAV += rec.montoSAV;
-                item.montoDerivados += rec.montoDerivados;
-                item.ofertasTR += rec.ofertasTR;
-                item.aceptadasTR += rec.aceptadasTR;
-                item.activadasTR += rec.activadasTR;
-                item.clientesDisponible += rec.clientesDisponible;
-                item.visitasOfTotal += rec.visitasOfTotal;
-                item.ventaTotal += rec.ventaTotal;
-                item.cantidadTotal += rec.cantidadTotal;
-                item.cdp += rec.cdp;
-            });
-
-            return Array.from(vendorMap.values()).map(v => ({
-                ...v,
-                aceptacionPct: v.ofertasTR > 0 ? (v.aceptadasTR / v.ofertasTR) * 100 : 0,
-                efectividadTRPct: v.aceptadasTR > 0 ? (v.activadasTR / v.aceptadasTR) * 100 : 0,
-                efectSavPct: v.visitasOfTotal > 0 ? (v.cantidadTotal / v.visitasOfTotal) * 100 : 0,
-                comision: 0
-            }));
-        }
-
-        function aggregateSupervisors(records) {
-            const supMap = new Map();
-            records.forEach(rec => {
-                const key = rec.supervisor;
-                if (!supMap.has(key)) {
-                    supMap.set(key, {
-                        supervisor: rec.supervisor,
-                        ofertasTR: 0,
-                        aceptadasTR: 0,
-                        activadasTR: 0,
-                        cdp: 0,
-                        visitasOfTotal: 0,
-                        cantidadTotal: 0,
-                        ventaTotal: 0,
-                        vendorSet: new Set()
-                    });
-                }
-                const s = supMap.get(key);
-                s.ofertasTR += rec.ofertasTR;
-                s.aceptadasTR += rec.aceptadasTR;
-                s.activadasTR += rec.activadasTR;
-                s.cdp += rec.cdp;
-                s.visitasOfTotal += rec.visitasOfTotal;
-                s.cantidadTotal += rec.cantidadTotal;
-                s.ventaTotal += rec.ventaTotal;
-                s.vendorSet.add(rec.nombre);
-            });
-
-            return Array.from(supMap.values()).map(s => ({
-                supervisor: s.supervisor,
-                ofertasTR: s.ofertasTR,
-                aceptadasTR: s.aceptadasTR,
-                aceptacionPct: s.ofertasTR > 0 ? (s.aceptadasTR / s.ofertasTR) * 100 : 0,
-                activadasTR: s.activadasTR,
-                efectividadTRPct: s.aceptadasTR > 0 ? (s.activadasTR / s.aceptadasTR) * 100 : 0,
-                cdp: s.cdp,
-                visitasOfTotal: s.visitasOfTotal,
-                cantidadTotal: s.cantidadTotal,
-                ventaTotal: s.ventaTotal,
-                efectSavPct: s.visitasOfTotal > 0 ? (s.cantidadTotal / s.visitasOfTotal) * 100 : 0,
-                vendorCount: s.vendorSet.size
-            }));
-        }
-
-        function applyFiltersAndRender() {
-            const selectedSups = getSelectedSupervisoresList();
-            const filtered = AppState.records.filter(r => {
-                const matchZona = AppState.filters.zona === 'ALL' || r.zona === AppState.filters.zona;
-                const matchSuc = AppState.filters.sucursal === 'ALL' || r.sucursal === AppState.filters.sucursal;
-                const matchSup = selectedSups.length === 0 || selectedSups.includes(r.supervisor);
-                const matchFecha = !AppState.hasDateColumn || AppState.filters.fecha === 'ALL' || r.fecha === AppState.filters.fecha;
-                return matchZona && matchSuc && matchSup && matchFecha;
-            });
-
-            AppState.filteredRecords = filtered;
-            AppState.groupedVendors = aggregateVendors(filtered);
-            AppState.supervisorRows = aggregateSupervisors(filtered);
-
-            renderHeaderSummary();
-            renderKpiCards();
-            renderSupervisorTable();
-            renderAviTable();
-            renderTop5Sections();
-        }
-
-        function renderHeaderSummary() {
-            const recs = AppState.filteredRecords;
-            const totalActivadasTR = recs.reduce((acc, r) => acc + r.activadasTR, 0);
-            const totalOfertasTR = recs.reduce((acc, r) => acc + r.ofertasTR, 0);
-            const totalAceptadasTR = recs.reduce((acc, r) => acc + r.aceptadasTR, 0);
-            const totalVisitasOf = recs.reduce((acc, r) => acc + r.visitasOfTotal, 0);
-            const totalCantidadAvSav = recs.reduce((acc, r) => acc + r.cantidadTotal, 0);
-            const totalVentaAvSav = recs.reduce((acc, r) => acc + r.ventaTotal, 0);
-
-            const aceptPct = totalOfertasTR > 0 ? (totalAceptadasTR / totalOfertasTR) * 100 : 0;
-            const efectTRPct = totalAceptadasTR > 0 ? (totalActivadasTR / totalAceptadasTR) * 100 : 0;
-            const efectSavPct = totalVisitasOf > 0 ? (totalCantidadAvSav / totalVisitasOf) * 100 : 0;
-
-            const selectedSups = getSelectedSupervisoresList();
-            const supText = selectedSups.length === 0
-                ? 'Detalle Supervisor/Vendedor'
-                : (selectedSups.length === 1 ? `Supervisor: ${selectedSups[0]}` : `Supervisores (${selectedSups.length})`);
-
-            document.getElementById('header-supervisor-title').textContent = supText;
-            document.getElementById('header-zona-sucursal').textContent =
-                `Zona: ${AppState.filters.zona === 'ALL' ? 'TODAS' : AppState.filters.zona} | Sucursal: ${AppState.filters.sucursal === 'ALL' ? 'TODAS' : AppState.filters.sucursal}`;
-            document.getElementById('header-rows-count').textContent = `${AppState.groupedVendors.length} asesores`;
-            document.getElementById('header-activadas-tr').textContent = formatInt(totalActivadasTR);
-            document.getElementById('header-ofertas-tr').textContent = formatInt(totalOfertasTR);
-            document.getElementById('header-aceptacion-pct').textContent = formatPct(aceptPct);
-            document.getElementById('header-efectividad-pct').textContent = formatPct(efectTRPct);
-            document.getElementById('header-efect-sav-pct').textContent = formatPct(efectSavPct);
-            document.getElementById('header-venta-total').textContent = formatCLP(totalVentaAvSav);
-        }
-
-        function renderKpiCards() {
-            const vendors = AppState.groupedVendors;
-            const setKpi = (prefix, vendor, line1, line2) => {
-                const elN = document.getElementById(`${prefix}-nombre`);
-                const elS = document.getElementById(`${prefix}-supervisor`);
-                const elC = document.getElementById(`${prefix}-context`);
-                if (!vendor) {
-                    if (elN) elN.textContent = '-';
-                    if (elS) elS.textContent = 'Sup: -';
-                    if (elC) elC.textContent = line1;
-                    return;
-                }
-                if (elN) elN.textContent = vendor.nombre;
-                if (elS) elS.textContent = `Sup: ${vendor.supervisor} • ${vendor.sucursal}`;
-                if (elC) elC.textContent = line2(vendor);
-            };
-
-            const withOffers = vendors.filter(v => v.ofertasTR > 0);
-            const bestAcept = [...withOffers].sort((a, b) => b.aceptacionPct - a.aceptacionPct || b.activadasTR - a.activadasTR)[0];
-            const topOfertas = [...vendors].sort((a, b) => b.ofertasTR - a.ofertasTR)[0];
-            const lowestAcept = [...withOffers].sort((a, b) => a.aceptacionPct - b.aceptacionPct || b.ofertasTR - a.ofertasTR)[0];
-            const topActivadas = [...vendors].sort((a, b) => b.activadasTR - a.activadasTR)[0];
-
-            setKpi('kpi1', bestAcept, 'Activadas TR: 0 | Acept: 0.0%', v => `Activadas TR: ${formatInt(v.activadasTR)} | Acept: ${formatPct(v.aceptacionPct)}`);
-            setKpi('kpi2', topOfertas, 'Ofertas TR: 0 | Acept: 0.0%', v => `Ofertas TR: ${formatInt(v.ofertasTR)} | Acept: ${formatPct(v.aceptacionPct)}`);
-            setKpi('kpi3', lowestAcept, 'Activadas TR: 0 | Acept: 0.0%', v => `Activadas TR: ${formatInt(v.activadasTR)} | Acept: ${formatPct(v.aceptacionPct)}`);
-            setKpi('kpi4', topActivadas, 'Activadas TR: 0 | Acept: 0.0%', v => `Activadas TR: ${formatInt(v.activadasTR)} | Acept: ${formatPct(v.aceptacionPct)}`);
-        }
-
-        function renderSupervisorTable() {
-            const tbody = document.getElementById('sup-table-tbody');
-            const tfoot = document.getElementById('sup-table-tfoot');
-            if (!tbody || !tfoot) return;
-
-            const search = normalizeText(AppState.filters.supSearch || '');
-            let rows = AppState.supervisorRows.filter(s =>
-                !search || normalizeText(s.supervisor).includes(search)
-            );
-
-            rows = sortItemsCustom(rows, AppState.supSort, ['supervisor']);
-            updateSortIndicators('.sup-sortable', AppState.supSort);
-            syncSortControls('sup-sort-select', 'sup-sort-dir-btn', AppState.supSort);
-
-            const clearBtn = document.getElementById('sup-btn-clear-row-highlight');
-            if (clearBtn) clearBtn.classList.toggle('hidden', !AppState.supSelectedRow);
-
-            const pill = document.getElementById('avi-active-sup-filter-pill');
-            if (pill) {
-                if (AppState.supSelectedRow) {
-                    pill.textContent = `Supervisor: ${AppState.supSelectedRow}`;
-                    pill.classList.remove('hidden');
-                } else {
-                    pill.textContent = '';
-                    pill.classList.add('hidden');
-                }
-            }
-
-            if (rows.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="11" class="py-5 text-center text-slate-400">Sin datos de supervisores</td></tr>`;
-                tfoot.innerHTML = '';
-                return;
-            }
-
-            tbody.innerHTML = rows.map(s => {
-                const isSelected = AppState.supSelectedRow && AppState.supSelectedRow === s.supervisor;
-                const rowCls = isSelected
-                    ? 'selected-row cursor-pointer transition-colors'
-                    : 'hover:bg-blue-50/60 dark:hover:bg-slate-800/60 cursor-pointer transition-colors';
-                return `
-                    <tr data-sup-row="${s.supervisor.replace(/"/g, '&quot;')}" class="${rowCls}">
-                        <td class="col-wrap-2line py-1.5 px-2 font-bold text-[#0b2545] dark:text-blue-300 text-center"><span class="two-line-clamp">${s.supervisor}</span></td>
-                        <td class="py-1.5 px-2 text-center tabular-nums font-semibold">${formatInt(s.ofertasTR)}</td>
-                        <td class="py-1.5 px-2 text-center tabular-nums">${formatInt(s.aceptadasTR)}</td>
-                        <td class="py-1.5 px-2 text-center tabular-nums font-semibold text-emerald-700 dark:text-emerald-400">${formatPct(s.aceptacionPct)}</td>
-                        <td class="py-1.5 px-2 text-center tabular-nums font-bold">${formatInt(s.activadasTR)}</td>
-                        <td class="py-1.5 px-2 text-center tabular-nums">${formatPct(s.efectividadTRPct)}</td>
-                        <td class="py-1.5 px-2 text-center tabular-nums">${formatInt(s.cdp)}</td>
-                        <td class="py-1.5 px-2 text-center tabular-nums">${formatInt(s.visitasOfTotal)}</td>
-                        <td class="py-1.5 px-2 text-center tabular-nums">${formatInt(s.cantidadTotal)}</td>
-                        <td class="py-1.5 px-2 text-center tabular-nums font-semibold">${formatCLP(s.ventaTotal)}</td>
-                        <td class="py-1.5 px-2 text-center tabular-nums">${formatPct(s.efectSavPct)}</td>
-                    </tr>
-                `;
-            }).join('');
-
-            tbody.querySelectorAll('tr[data-sup-row]').forEach(tr => {
-                tr.addEventListener('click', () => {
-                    const supName = tr.getAttribute('data-sup-row') || '';
-                    AppState.supSelectedRow = AppState.supSelectedRow === supName ? '' : supName;
-                    AppState.aviPagination.currentPage = 1;
-                    renderSupervisorTable();
-                    renderAviTable();
-                });
-            });
-
-            const totOfertas = rows.reduce((a, b) => a + b.ofertasTR, 0);
-            const totAcept = rows.reduce((a, b) => a + b.aceptadasTR, 0);
-            const totActiv = rows.reduce((a, b) => a + b.activadasTR, 0);
-            const totCdp = rows.reduce((a, b) => a + b.cdp, 0);
-            const totVisitas = rows.reduce((a, b) => a + b.visitasOfTotal, 0);
-            const totCant = rows.reduce((a, b) => a + b.cantidadTotal, 0);
-            const totVenta = rows.reduce((a, b) => a + b.ventaTotal, 0);
-
-            const totAceptPct = totOfertas > 0 ? (totAcept / totOfertas) * 100 : 0;
-            const totEfectTRPct = totAcept > 0 ? (totActiv / totAcept) * 100 : 0;
-            const totEfectSavPct = totVisitas > 0 ? (totCant / totVisitas) * 100 : 0;
-
-            tfoot.innerHTML = `
-                <tr>
-                    <td class="py-2 px-2 text-center">TOTAL</td>
-                    <td class="py-2 px-2 text-center tabular-nums">${formatInt(totOfertas)}</td>
-                    <td class="py-2 px-2 text-center tabular-nums">${formatInt(totAcept)}</td>
-                    <td class="py-2 px-2 text-center tabular-nums text-emerald-700 dark:text-emerald-400">${formatPct(totAceptPct)}</td>
-                    <td class="py-2 px-2 text-center tabular-nums">${formatInt(totActiv)}</td>
-                    <td class="py-2 px-2 text-center tabular-nums">${formatPct(totEfectTRPct)}</td>
-                    <td class="py-2 px-2 text-center tabular-nums">${formatInt(totCdp)}</td>
-                    <td class="py-2 px-2 text-center tabular-nums">${formatInt(totVisitas)}</td>
-                    <td class="py-2 px-2 text-center tabular-nums">${formatInt(totCant)}</td>
-                    <td class="py-2 px-2 text-center tabular-nums">${formatCLP(totVenta)}</td>
-                    <td class="py-2 px-2 text-center tabular-nums">${formatPct(totEfectSavPct)}</td>
-                </tr>
-            `;
-        }
-
-        function renderAviTable() {
-            const tbody = document.getElementById('avi-table-tbody');
-            const tfoot = document.getElementById('avi-table-tfoot');
-            const infoEl = document.getElementById('avi-pagination-info');
-            const ctrlEl = document.getElementById('avi-pagination-controls');
-            if (!tbody || !tfoot) return;
-
-            const search = normalizeText(AppState.filters.aviSearch || '');
-            let rows = AppState.groupedVendors.filter(v => {
-                if (AppState.supSelectedRow && v.supervisor !== AppState.supSelectedRow) return false;
-                if (!search) return true;
-                return normalizeText(v.nombre).includes(search) ||
-                    normalizeText(v.supervisor).includes(search) ||
-                    normalizeText(v.sucursal).includes(search);
-            });
-
-            rows = sortItemsCustom(rows, AppState.aviSort, ['nombre', 'supervisorText']);
-            updateSortIndicators('.avi-sortable', AppState.aviSort);
-            syncSortControls('avi-sort-select', 'avi-sort-dir-btn', AppState.aviSort);
-
-            const clearRowBtn = document.getElementById('avi-btn-clear-row-highlight');
-            if (clearRowBtn) clearRowBtn.classList.toggle('hidden', !AppState.aviSelectedRow);
-
-            const totalItems = rows.length;
-            const pageSizeRaw = AppState.aviPagination.pageSize;
-            const pageSize = pageSizeRaw === 'ALL' ? (totalItems || 1) : Number(pageSizeRaw || 15);
-            const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
-            if (AppState.aviPagination.currentPage > totalPages) AppState.aviPagination.currentPage = totalPages;
-            if (AppState.aviPagination.currentPage < 1) AppState.aviPagination.currentPage = 1;
-
-            const startIdx = (AppState.aviPagination.currentPage - 1) * pageSize;
-            const endIdx = pageSizeRaw === 'ALL' ? totalItems : Math.min(totalItems, startIdx + pageSize);
-            const pageRows = pageSizeRaw === 'ALL' ? rows : rows.slice(startIdx, endIdx);
-
-            if (pageRows.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="13" class="py-5 text-center text-slate-400">Sin asesores que coincidan con el filtro</td></tr>`;
-                tfoot.innerHTML = '';
-            } else {
-                tbody.innerHTML = pageRows.map(v => {
-                    const rowKey = `${v.nombre}||${v.supervisor}||${v.sucursal}`;
-                    const isSelected = AppState.aviSelectedRow && AppState.aviSelectedRow === rowKey;
-                    const rowCls = isSelected
-                        ? 'selected-row cursor-pointer transition-colors'
-                        : 'hover:bg-blue-50/60 dark:hover:bg-slate-800/60 cursor-pointer transition-colors';
-                    return `
-                        <tr data-avi-row="${rowKey.replace(/"/g, '&quot;')}" class="${rowCls}">
-                            <td class="col-wrap-2line py-1.5 px-1 font-semibold text-slate-800 dark:text-slate-100 text-center"><span class="two-line-clamp">${v.nombre}</span></td>
-                            <td class="col-wrap-2line py-1.5 px-1 text-slate-600 dark:text-slate-300 text-center"><span class="two-line-clamp">${v.supervisor}</span></td>
-                            <td class="py-1.5 px-1.5 text-center tabular-nums font-semibold">${formatInt(v.ofertasTR)}</td>
-                            <td class="py-1.5 px-1.5 text-center tabular-nums">${formatInt(v.aceptadasTR)}</td>
-                            <td class="py-1.5 px-1.5 text-center tabular-nums font-semibold text-emerald-700 dark:text-emerald-400">${formatPct(v.aceptacionPct)}</td>
-                            <td class="py-1.5 px-1.5 text-center tabular-nums font-bold">${formatInt(v.activadasTR)}</td>
-                            <td class="py-1.5 px-1.5 text-center tabular-nums">${formatPct(v.efectividadTRPct)}</td>
-                            <td class="py-1.5 px-1.5 text-center tabular-nums">${formatInt(v.cdp)}</td>
-                            <td class="py-1.5 px-1.5 text-center tabular-nums">${formatInt(v.visitasOfTotal)}</td>
-                            <td class="py-1.5 px-1.5 text-center tabular-nums">${formatInt(v.cantidadTotal)}</td>
-                            <td class="py-1.5 px-1.5 text-center tabular-nums font-semibold">${formatCLP(v.ventaTotal)}</td>
-                            <td class="py-1.5 px-1.5 text-center tabular-nums">${formatPct(v.efectSavPct)}</td>
-                            <td class="py-1.5 px-1.5 text-center tabular-nums">${formatCLP(v.comision)}</td>
-                        </tr>
-                    `;
-                }).join('');
-
-                tbody.querySelectorAll('tr[data-avi-row]').forEach(tr => {
-                    tr.addEventListener('click', () => {
-                        const rKey = tr.getAttribute('data-avi-row') || '';
-                        AppState.aviSelectedRow = AppState.aviSelectedRow === rKey ? '' : rKey;
-                        renderAviTable();
-                    });
-                });
-
-                const totOfertas = rows.reduce((a, b) => a + b.ofertasTR, 0);
-                const totAcept = rows.reduce((a, b) => a + b.aceptadasTR, 0);
-                const totActiv = rows.reduce((a, b) => a + b.activadasTR, 0);
-                const totCdp = rows.reduce((a, b) => a + b.cdp, 0);
-                const totVisitas = rows.reduce((a, b) => a + b.visitasOfTotal, 0);
-                const totCant = rows.reduce((a, b) => a + b.cantidadTotal, 0);
-                const totVenta = rows.reduce((a, b) => a + b.ventaTotal, 0);
-                const totCom = rows.reduce((a, b) => a + b.comision, 0);
-
-                const totAceptPct = totOfertas > 0 ? (totAcept / totOfertas) * 100 : 0;
-                const totEfectTRPct = totAcept > 0 ? (totActiv / totAcept) * 100 : 0;
-                const totEfectSavPct = totVisitas > 0 ? (totCant / totVisitas) * 100 : 0;
-
-                tfoot.innerHTML = `
-                    <tr>
-                        <td class="py-2 px-1 text-center">TOTAL</td>
-                        <td class="py-2 px-1 text-center">${AppState.supSelectedRow || 'TODOS'}</td>
-                        <td class="py-2 px-1.5 text-center tabular-nums">${formatInt(totOfertas)}</td>
-                        <td class="py-2 px-1.5 text-center tabular-nums">${formatInt(totAcept)}</td>
-                        <td class="py-2 px-1.5 text-center tabular-nums text-emerald-700 dark:text-emerald-400">${formatPct(totAceptPct)}</td>
-                        <td class="py-2 px-1.5 text-center tabular-nums">${formatInt(totActiv)}</td>
-                        <td class="py-2 px-1.5 text-center tabular-nums">${formatPct(totEfectTRPct)}</td>
-                        <td class="py-2 px-1.5 text-center tabular-nums">${formatInt(totCdp)}</td>
-                        <td class="py-2 px-1.5 text-center tabular-nums">${formatInt(totVisitas)}</td>
-                        <td class="py-2 px-1.5 text-center tabular-nums">${formatInt(totCant)}</td>
-                        <td class="py-2 px-1.5 text-center tabular-nums">${formatCLP(totVenta)}</td>
-                        <td class="py-2 px-1.5 text-center tabular-nums">${formatPct(totEfectSavPct)}</td>
-                        <td class="py-2 px-1.5 text-center tabular-nums">${formatCLP(totCom)}</td>
-                    </tr>
-                `;
-            }
-
-            if (infoEl) {
-                infoEl.textContent = totalItems === 0
-                    ? 'Mostrando 0 - 0 de 0 asesores'
-                    : `Mostrando ${startIdx + 1} - ${endIdx} de ${totalItems} asesores`;
-            }
-            if (ctrlEl) {
-                if (pageSizeRaw === 'ALL' || totalPages <= 1) {
-                    ctrlEl.innerHTML = '';
-                } else {
-                    const cur = AppState.aviPagination.currentPage;
-                    ctrlEl.innerHTML = `
-                        <button type="button" data-page="${Math.max(1, cur - 1)}" ${cur === 1 ? 'disabled' : ''} class="avi-page-btn px-2.5 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-semibold disabled:opacity-40">‹</button>
-                        <span class="px-2 font-semibold">Pág ${cur} / ${totalPages}</span>
-                        <button type="button" data-page="${Math.min(totalPages, cur + 1)}" ${cur === totalPages ? 'disabled' : ''} class="avi-page-btn px-2.5 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-semibold disabled:opacity-40">›</button>
-                    `;
-                    ctrlEl.querySelectorAll('.avi-page-btn').forEach(btn => {
-                        btn.addEventListener('click', () => {
-                            AppState.aviPagination.currentPage = Number(btn.getAttribute('data-page')) || 1;
-                            renderAviTable();
-                        });
-                    });
-                }
-            }
-        }
-
-        function renderTop5Sections() {
-            const vendors = AppState.groupedVendors;
-            const byOfertas = [...vendors].sort((a, b) => b.ofertasTR - a.ofertasTR);
-            const byActivadas = [...vendors].sort((a, b) => b.activadasTR - a.activadasTR);
-
-            renderTop5List(
-                'top5-low-accept-tbody',
-                byOfertas.map(v => ({ label: v.nombre, sub: `Sup: ${v.supervisor} | ${v.sucursal}`, val: v.ofertasTR })),
-                item => formatInt(item.val),
-                item => item.sub
-            );
-
-            renderTop5List(
-                'top5-high-activadas-tbody',
-                byActivadas.map(v => ({ label: v.nombre, sub: `Sup: ${v.supervisor} | ${v.sucursal}`, val: v.activadasTR })),
-                item => formatInt(item.val),
-                item => item.sub
-            );
-        }
-
-        /* =========================================================================
-           4. LÓGICA Y RENDERIZADO: PESTAÑA DETALLE VENDEDORES EN 0
-           ========================================================================= */
-        function populateCeroFilters() {
-            const zSel = document.getElementById('cero-filter-zona');
-            const sSel = document.getElementById('cero-filter-sucursal');
-            const supSel = document.getElementById('cero-filter-supervisor');
-            if (!zSel || !sSel || !supSel) return;
-
-            const zonas = Array.from(new Set(AppState.records.map(r => r.zona))).sort((a, b) => a.localeCompare(b, 'es'));
-            zSel.innerHTML = '<option value="ALL">Todas las Zonas</option>' +
-                zonas.map(z => `<option value="${z}">${z}</option>`).join('');
-            zSel.value = zonas.includes(AppState.ceroFilters.zona) ? AppState.ceroFilters.zona : 'ALL';
-            AppState.ceroFilters.zona = zSel.value;
-
-            const sucursales = Array.from(new Set(
-                AppState.records
-                    .filter(r => AppState.ceroFilters.zona === 'ALL' || r.zona === AppState.ceroFilters.zona)
-                    .map(r => r.sucursal)
-            )).sort((a, b) => a.localeCompare(b, 'es'));
-            sSel.innerHTML = '<option value="ALL">Todas las Sucursales</option>' +
-                sucursales.map(s => `<option value="${s}">${s}</option>`).join('');
-            sSel.value = sucursales.includes(AppState.ceroFilters.sucursal) ? AppState.ceroFilters.sucursal : 'ALL';
-            AppState.ceroFilters.sucursal = sSel.value;
-
-            const sups = Array.from(new Set(
-                AppState.records
-                    .filter(r => (AppState.ceroFilters.zona === 'ALL' || r.zona === AppState.ceroFilters.zona) &&
-                                 (AppState.ceroFilters.sucursal === 'ALL' || r.sucursal === AppState.ceroFilters.sucursal))
-                    .map(r => r.supervisor)
-            )).sort((a, b) => a.localeCompare(b, 'es'));
-            supSel.innerHTML = '<option value="ALL">Todos los Supervisores</option>' +
-                sups.map(s => `<option value="${s}">${s}</option>`).join('');
-            supSel.value = sups.includes(AppState.ceroFilters.supervisor) ? AppState.ceroFilters.supervisor : 'ALL';
-            AppState.ceroFilters.supervisor = supSel.value;
-        }
-
-        function renderVendedoresCeroTab() {
-            const baseVendors = aggregateVendors(
-                AppState.records.filter(r => {
-                    const matchZona = AppState.ceroFilters.zona === 'ALL' || r.zona === AppState.ceroFilters.zona;
-                    const matchSuc = AppState.ceroFilters.sucursal === 'ALL' || r.sucursal === AppState.ceroFilters.sucursal;
-                    const matchSup = AppState.ceroFilters.supervisor === 'ALL' || r.supervisor === AppState.ceroFilters.supervisor;
-                    return matchZona && matchSuc && matchSup;
-                })
-            );
-
-            const supSummaryMap = new Map();
-            baseVendors.forEach(v => {
-                const key = `${v.sucursal}||${v.supervisor}`;
-                if (!supSummaryMap.has(key)) {
-                    supSummaryMap.set(key, {
-                        sucursal: v.sucursal,
-                        supervisor: v.supervisor,
-                        totalVendors: 0,
-                        zeroTrCount: 0,
-                        zeroAvSavCount: 0
-                    });
-                }
-                const entry = supSummaryMap.get(key);
-                entry.totalVendors += 1;
-                if (v.ofertasTR > 0 && v.activadasTR === 0) entry.zeroTrCount += 1;
-                if (v.visitasOfTotal > 0 && v.ventaTotal === 0) entry.zeroAvSavCount += 1;
-            });
-
-            let ceroSupRows = Array.from(supSummaryMap.values()).map(item => ({
-                ...item,
-                pctZeroTr: item.totalVendors > 0 ? (item.zeroTrCount / item.totalVendors) * 100 : 0,
-                pctZeroAvSav: item.totalVendors > 0 ? (item.zeroAvSavCount / item.totalVendors) * 100 : 0
-            }));
-
-            ceroSupRows = sortItemsCustom(ceroSupRows, AppState.ceroSupSort, ['sucursal', 'supervisor']);
-            updateSortIndicators('.cerosup-sortable', AppState.ceroSupSort);
-            syncSortControls('cero-sup-sort-select', 'cero-sup-sort-dir-btn', AppState.ceroSupSort);
-
-            const clearSupFilterBtn = document.getElementById('cero-sup-btn-clear-filter');
-            if (clearSupFilterBtn) clearSupFilterBtn.classList.toggle('hidden', !AppState.ceroFilters.tableSupervisor);
-
-            const nominaSupPill = document.getElementById('cero-nomina-sup-pill');
-            if (nominaSupPill) {
-                if (AppState.ceroFilters.tableSupervisor) {
-                    nominaSupPill.textContent = `Supervisor: ${AppState.ceroFilters.tableSupervisor}`;
-                    nominaSupPill.classList.remove('hidden');
-                } else {
-                    nominaSupPill.textContent = '';
-                    nominaSupPill.classList.add('hidden');
-                }
-            }
-
-            const ceroSupTbody = document.getElementById('cero-sup-table-tbody');
-            const ceroSupTfoot = document.getElementById('cero-sup-table-tfoot');
-            if (ceroSupTbody && ceroSupTfoot) {
-                if (ceroSupRows.length === 0) {
-                    ceroSupTbody.innerHTML = `<tr><td colspan="4" class="py-5 text-center text-slate-400">Sin datos de supervisores</td></tr>`;
-                    ceroSupTfoot.innerHTML = '';
-                } else {
-                    ceroSupTbody.innerHTML = ceroSupRows.map(r => {
-                        const isSelected = AppState.ceroFilters.tableSupervisor && AppState.ceroFilters.tableSupervisor === r.supervisor;
-                        const rowCls = isSelected
-                            ? 'selected-row cursor-pointer transition-colors'
-                            : 'hover:bg-blue-50/60 dark:hover:bg-slate-800/60 cursor-pointer transition-colors';
-                        return `
-                            <tr data-cerosup-row="${r.supervisor.replace(/"/g, '&quot;')}" class="${rowCls}">
-                                <td class="py-2 px-3 text-center font-medium text-slate-700 dark:text-slate-300">${r.sucursal}</td>
-                                <td class="py-2 px-3 text-center font-bold text-[#0b2545] dark:text-blue-300">${r.supervisor}</td>
-                                <td class="py-2 px-3 text-center tabular-nums font-bold text-rose-700 dark:text-rose-400">${formatPct(r.pctZeroTr)}</td>
-                                <td class="py-2 px-3 text-center tabular-nums font-bold text-amber-700 dark:text-amber-400">${formatPct(r.pctZeroAvSav)}</td>
-                            </tr>
-                        `;
-                    }).join('');
-
-                    ceroSupTbody.querySelectorAll('tr[data-cerosup-row]').forEach(tr => {
-                        tr.addEventListener('click', () => {
-                            const supName = tr.getAttribute('data-cerosup-row') || '';
-                            AppState.ceroFilters.tableSupervisor = AppState.ceroFilters.tableSupervisor === supName ? '' : supName;
-                            renderVendedoresCeroTab();
-                        });
-                    });
-
-                    const totVendorsSup = ceroSupRows.reduce((a, b) => a + b.totalVendors, 0);
-                    const totZeroTrSup = ceroSupRows.reduce((a, b) => a + b.zeroTrCount, 0);
-                    const totZeroAvSavSup = ceroSupRows.reduce((a, b) => a + b.zeroAvSavCount, 0);
-                    const totPctTr = totVendorsSup > 0 ? (totZeroTrSup / totVendorsSup) * 100 : 0;
-                    const totPctAvSav = totVendorsSup > 0 ? (totZeroAvSavSup / totVendorsSup) * 100 : 0;
-
-                    ceroSupTfoot.innerHTML = `
-                        <tr>
-                            <td class="py-2.5 px-3 text-center">TOTAL</td>
-                            <td class="py-2.5 px-3 text-center">${ceroSupRows.length} supervisores</td>
-                            <td class="py-2.5 px-3 text-center tabular-nums text-rose-700 dark:text-rose-400">${formatPct(totPctTr)}</td>
-                            <td class="py-2.5 px-3 text-center tabular-nums text-amber-700 dark:text-amber-400">${formatPct(totPctAvSav)}</td>
-                        </tr>
-                    `;
-                }
-            }
-
-            const criterio = AppState.ceroFilters.criterio;
-            let zeroVendors = baseVendors.filter(v => {
-                if (criterio === 'VISITAS_OF_POS_VENTA_ZERO') {
-                    return v.visitasOfTotal > 0 && v.ventaTotal === 0;
-                }
-                return v.ofertasTR > 0 && v.activadasTR === 0;
-            });
-
-            if (AppState.ceroFilters.tableSupervisor) {
-                zeroVendors = zeroVendors.filter(v => v.supervisor === AppState.ceroFilters.tableSupervisor);
-            }
-
-            const search = normalizeText(AppState.ceroFilters.search || '');
-            if (search) {
-                zeroVendors = zeroVendors.filter(v =>
-                    normalizeText(v.nombre).includes(search) ||
-                    normalizeText(v.supervisor).includes(search) ||
-                    normalizeText(v.sucursal).includes(search)
-                );
-            }
-
-            AppState.ceroCurrentRows = zeroVendors;
-
-            const totOfertas0 = zeroVendors.reduce((a, b) => a + b.ofertasTR, 0);
-            const totVisitas0 = zeroVendors.reduce((a, b) => a + b.visitasOfTotal, 0);
-
-            const supCountMap = new Map();
-            const sucCountMap = new Map();
-            zeroVendors.forEach(v => {
-                supCountMap.set(v.supervisor, (supCountMap.get(v.supervisor) || 0) + 1);
-                sucCountMap.set(v.sucursal, (sucCountMap.get(v.sucursal) || 0) + 1);
-            });
-
-            const topSupEntry = Array.from(supCountMap.entries()).sort((a, b) => b[1] - a[1])[0];
-            const topSucEntry = Array.from(sucCountMap.entries()).sort((a, b) => b[1] - a[1])[0];
-
-            document.getElementById('cero-header-zona-sucursal').textContent =
-                `Zona: ${AppState.ceroFilters.zona === 'ALL' ? 'TODAS' : AppState.ceroFilters.zona} | Sucursal: ${AppState.ceroFilters.sucursal === 'ALL' ? 'TODAS' : AppState.ceroFilters.sucursal}`;
-            document.getElementById('cero-header-rows-count').textContent = `${zeroVendors.length} asesores en 0`;
-            document.getElementById('cero-hdr-total-vendors').textContent = formatInt(zeroVendors.length);
-            document.getElementById('cero-hdr-ofertas-tr').textContent = formatInt(totOfertas0);
-            document.getElementById('cero-hdr-visitas-of').textContent = formatInt(totVisitas0);
-            document.getElementById('cero-hdr-top-sup').textContent = topSupEntry ? `${topSupEntry[0]} (${topSupEntry[1]})` : '-';
-
-            const maxOfertasV = [...zeroVendors].sort((a, b) => b.ofertasTR - a.ofertasTR)[0];
-            const maxVisitasV = [...zeroVendors].sort((a, b) => b.visitasOfTotal - a.visitasOfTotal)[0];
-
-            document.getElementById('cero-kpi1-nombre').textContent = maxOfertasV ? maxOfertasV.nombre : '-';
-            document.getElementById('cero-kpi1-sup').textContent = maxOfertasV ? `Sup: ${maxOfertasV.supervisor} • ${maxOfertasV.sucursal}` : 'Sup: -';
-            document.getElementById('cero-kpi1-detail').textContent = maxOfertasV
-                ? `Ofertas TR: ${formatInt(maxOfertasV.ofertasTR)} | Activadas: ${formatInt(maxOfertasV.activadasTR)}`
-                : 'Ofertas TR: 0 | Activadas: 0';
-
-            document.getElementById('cero-kpi2-nombre').textContent = maxVisitasV ? maxVisitasV.nombre : '-';
-            document.getElementById('cero-kpi2-sup').textContent = maxVisitasV ? `Sup: ${maxVisitasV.supervisor} • ${maxVisitasV.sucursal}` : 'Sup: -';
-            document.getElementById('cero-kpi2-detail').textContent = maxVisitasV
-                ? `Visitas of: ${formatInt(maxVisitasV.visitasOfTotal)} | Venta: ${formatCLP(maxVisitasV.ventaTotal)}`
-                : 'Visitas of: 0 | Venta: $ 0';
-
-            document.getElementById('cero-kpi3-nombre').textContent = topSucEntry ? topSucEntry[0] : '-';
-            document.getElementById('cero-kpi3-sup').textContent = 'Sucursal con mayor nómina en 0';
-            document.getElementById('cero-kpi3-detail').textContent = `Asesores en 0: ${topSucEntry ? formatInt(topSucEntry[1]) : '0'}`;
-
-            document.getElementById('cero-kpi4-nombre').textContent = topSupEntry ? topSupEntry[0] : '-';
-            document.getElementById('cero-kpi4-sup').textContent = 'Supervisor con mayor equipo en 0';
-            document.getElementById('cero-kpi4-detail').textContent = `Asesores en 0: ${topSupEntry ? formatInt(topSupEntry[1]) : '0'}`;
-
-            const sortedNomina = sortItemsCustom(zeroVendors, AppState.ceroSort, ['nombre', 'supervisorText', 'sucursal']);
-            updateSortIndicators('.cero-sortable', AppState.ceroSort);
-            syncSortControls('cero-sort-select', 'cero-sort-dir-btn', AppState.ceroSort);
-
-            const rowHighlightBtn = document.getElementById('cero-btn-clear-row-highlight');
-            if (rowHighlightBtn) rowHighlightBtn.classList.toggle('hidden', !AppState.ceroSelectedRow);
-
-            const tbody = document.getElementById('cero-table-tbody');
-            const tfoot = document.getElementById('cero-table-tfoot');
-            if (!tbody || !tfoot) return;
-
-            if (sortedNomina.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="8" class="py-6 text-center text-slate-400">Sin asesores en 0 con el criterio y filtros actuales</td></tr>`;
-                tfoot.innerHTML = '';
-            } else {
-                tbody.innerHTML = sortedNomina.map(v => {
-                    const rowKey = `${v.nombre}||${v.supervisor}||${v.sucursal}`;
-                    const isSelected = AppState.ceroSelectedRow && AppState.ceroSelectedRow === rowKey;
-                    const rowCls = isSelected
-                        ? 'selected-row cursor-pointer transition-colors'
-                        : 'hover:bg-blue-50/60 dark:hover:bg-slate-800/60 cursor-pointer transition-colors';
-                    return `
-                        <tr data-cero-row="${rowKey.replace(/"/g, '&quot;')}" class="${rowCls}">
-                            <td class="py-2 px-3 font-bold text-slate-800 dark:text-slate-100 text-center">${v.nombre}</td>
-                            <td class="py-2 px-3 text-center text-slate-600 dark:text-slate-300">${v.supervisor}</td>
-                            <td class="py-2 px-3 text-center">${v.sucursal}</td>
-                            <td class="py-2 px-3 text-center tabular-nums font-bold text-rose-700 dark:text-rose-400">${formatInt(v.ofertasTR)}</td>
-                            <td class="py-2 px-3 text-center tabular-nums">${formatInt(v.activadasTR)}</td>
-                            <td class="py-2 px-3 text-center tabular-nums font-semibold">${formatInt(v.visitasOfTotal)}</td>
-                            <td class="py-2 px-3 text-center tabular-nums">${formatCLP(v.ventaTotal)}</td>
-                            <td class="py-2 px-3 text-center tabular-nums">${formatInt(v.cantidadTotal)}</td>
-                        </tr>
-                    `;
-                }).join('');
-
-                tbody.querySelectorAll('tr[data-cero-row]').forEach(tr => {
-                    tr.addEventListener('click', () => {
-                        const rKey = tr.getAttribute('data-cero-row') || '';
-                        AppState.ceroSelectedRow = AppState.ceroSelectedRow === rKey ? '' : rKey;
-                        renderVendedoresCeroTab();
-                    });
-                });
-
-                const totActiv0 = sortedNomina.reduce((a, b) => a + b.activadasTR, 0);
-                const totVenta0 = sortedNomina.reduce((a, b) => a + b.ventaTotal, 0);
-                const totCant0 = sortedNomina.reduce((a, b) => a + b.cantidadTotal, 0);
-
-                tfoot.innerHTML = `
-                    <tr>
-                        <td class="py-2.5 px-3 text-center">TOTAL</td>
-                        <td class="py-2.5 px-3 text-center">${AppState.ceroFilters.tableSupervisor || 'TODOS'}</td>
-                        <td class="py-2.5 px-3 text-center">${sortedNomina.length} asesores</td>
-                        <td class="py-2.5 px-3 text-center tabular-nums text-rose-700 dark:text-rose-400">${formatInt(totOfertas0)}</td>
-                        <td class="py-2.5 px-3 text-center tabular-nums">${formatInt(totActiv0)}</td>
-                        <td class="py-2.5 px-3 text-center tabular-nums">${formatInt(totVisitas0)}</td>
-                        <td class="py-2.5 px-3 text-center tabular-nums">${formatCLP(totVenta0)}</td>
-                        <td class="py-2.5 px-3 text-center tabular-nums">${formatInt(totCant0)}</td>
-                    </tr>
-                `;
-            }
-
-            renderTop5List(
-                'cero-top5-ofertas',
-                [...zeroVendors].sort((a, b) => b.ofertasTR - a.ofertasTR).map(v => ({
-                    label: v.nombre,
-                    sub: `Sup: ${v.supervisor} | ${v.sucursal}`,
-                    val: v.ofertasTR
-                })),
-                item => formatInt(item.val),
-                item => item.sub
-            );
-
-            renderTop5List(
-                'cero-top5-visitas',
-                [...zeroVendors].sort((a, b) => b.visitasOfTotal - a.visitasOfTotal).map(v => ({
-                    label: v.nombre,
-                    sub: `Sup: ${v.supervisor} | ${v.sucursal}`,
-                    val: v.visitasOfTotal
-                })),
-                item => formatInt(item.val),
-                item => item.sub
-            );
-        }
-
-        /* =========================================================================
-           5. LÓGICA Y RENDERIZADO: PESTAÑA CUMPLIMIENTO X SUPERVISOR
-           ========================================================================= */
-        function populateCxsFilters() {
-            const zSel = document.getElementById('cxs-filter-zona');
-            const sSel = document.getElementById('cxs-filter-sucursal');
-            const dSel = document.getElementById('cxs-dias-restantes');
-            const hintEl = document.getElementById('cxs-dias-lab-hint');
-
-            if (hintEl) {
-                hintEl.textContent = `Días lab al 31-12-2026: ${DEFAULT_CXS_DIAS_LAB}`;
-            }
-
-            if (dSel) {
-                const currentVal = Number(AppState.cxsFilters.diasRestantes) || DEFAULT_CXS_DIAS_LAB;
-                const hasOpt = Array.from(dSel.options).some(o => Number(o.value) === currentVal);
-                if (!hasOpt && currentVal > 0) {
-                    const opt = document.createElement('option');
-                    opt.value = String(currentVal);
-                    opt.textContent = String(currentVal);
-                    dSel.appendChild(opt);
-                }
-                dSel.value = String(currentVal);
-            }
-
-            if (!zSel || !sSel) return;
-
-            const sourceRows = AppState.cxsAviRows.length > 0 ? AppState.cxsAviRows : AppState.records;
-            const zonas = Array.from(new Set(sourceRows.map(r => r.zona).filter(Boolean))).sort((a, b) => a.localeCompare(b, 'es'));
-            zSel.innerHTML = '<option value="ALL">Todas las Zonas</option>' +
-                zonas.map(z => `<option value="${z}">${z}</option>`).join('');
-            zSel.value = zonas.includes(AppState.cxsFilters.zona) ? AppState.cxsFilters.zona : 'ALL';
-            AppState.cxsFilters.zona = zSel.value;
-
-            const sucursales = Array.from(new Set(
-                sourceRows
-                    .filter(r => AppState.cxsFilters.zona === 'ALL' || r.zona === AppState.cxsFilters.zona)
-                    .map(r => r.sucursal)
-                    .filter(Boolean)
-            )).sort((a, b) => a.localeCompare(b, 'es'));
-            sSel.innerHTML = '<option value="ALL">Todas las Sucursales</option>' +
-                sucursales.map(s => `<option value="${s}">${s}</option>`).join('');
-            sSel.value = sucursales.includes(AppState.cxsFilters.sucursal) ? AppState.cxsFilters.sucursal : 'ALL';
-            AppState.cxsFilters.sucursal = sSel.value;
-        }
-
-        function computeCumplimientoSupervisorRows() {
-            const diasRestantes = Math.max(1, Number(AppState.cxsFilters.diasRestantes) || DEFAULT_CXS_DIAS_LAB);
-            const useAviSheet = AppState.cxsAviRows.length > 0;
-            const rawList = useAviSheet ? AppState.cxsAviRows : AppState.records;
-
-            const filteredAvi = rawList.filter(r => {
-                const matchZona = AppState.cxsFilters.zona === 'ALL' || r.zona === AppState.cxsFilters.zona;
-                const matchSuc = AppState.cxsFilters.sucursal === 'ALL' || r.sucursal === AppState.cxsFilters.sucursal;
-                return matchZona && matchSuc;
-            });
-            AppState.cxsCurrentFilteredAvi = filteredAvi;
-
-            const supAggMap = new Map();
-
-            filteredAvi.forEach(rec => {
-                const supKey = String(rec.supervisor || '').replace(/\s+/g, ' ').trim().toUpperCase();
-                if (!supKey || supKey === 'SIN SUPERVISOR') return;
-
-                if (!supAggMap.has(supKey)) {
-                    supAggMap.set(supKey, {
-                        supervisor: supKey,
-                        zona: rec.zona || 'SIN ZONA',
-                        sucursales: new Set(),
-                        tamTrActivadas: 0,
-                        visitasConOferta: 0,
-                        ofertasAceptadas: 0,
-                        avSav: 0,
-                        derivadosSav: 0,
-                        digitacionSum: 0,
-                        digitacionCount: 0,
-                        visitasUnicas: 0,
-                        trxTotales: 0,
-                        visitasOfTotal: 0
-                    });
-                }
-
-                const agg = supAggMap.get(supKey);
-                if (rec.sucursal) agg.sucursales.add(rec.sucursal);
-                if (rec.zona && rec.zona !== 'SIN ZONA') agg.zona = rec.zona;
-
-                if (useAviSheet) {
-                    agg.tamTrActivadas += rec.tamTrActivadas;
-                    agg.visitasConOferta += rec.visitasConOferta;
-                    agg.ofertasAceptadas += rec.ofertasAceptadas;
-                    agg.avSav += rec.avSav;
-                    agg.derivadosSav += rec.derivadosSav;
-                    agg.digitacionSum += rec.digitacion;
-                    agg.digitacionCount += 1;
-                    agg.visitasUnicas += rec.visitasUnicas;
-                    agg.trxTotales += rec.trxTotales;
-                    agg.visitasOfTotal += rec.visitasOfTotal;
-                } else {
-                    agg.tamTrActivadas += rec.activadasTR;
-                    agg.visitasConOferta += rec.ofertasTR;
-                    agg.ofertasAceptadas += rec.aceptadasTR;
-                    agg.avSav += rec.ventaTotal;
-                    agg.derivadosSav += rec.montoDerivados;
-                    agg.visitasOfTotal += rec.visitasOfTotal;
-                }
-            });
-
-            const rows = [];
-            supAggMap.forEach((agg, supKey) => {
-                const metaEntry = AppState.cxsMetasBySupervisor.get(supKey);
-                const metaCExpress = metaEntry ? metaEntry.metaCExpress : 0;
-                const metaSavAv = metaEntry ? metaEntry.metaSavAv : 0;
-
-                // Diferencia real: (Logrado - Meta). Positivo = por sobre la meta; Negativo = por debajo de la meta.
-                const rawDifCapta = agg.tamTrActivadas - metaCExpress;
-                const rawDifAvSav = agg.avSav - metaSavAv;
-
-                // Regla #1: Si está por sobre la meta (rawDif > 0), mostrar diferencia y velocidad en negativo;
-                // si está por debajo de la meta (rawDif < 0), mostrar en positivo.
-                const difCapta = invertForGoalDisplay(rawDifCapta);
-                const velocidadCapta = difCapta / diasRestantes;
-
-                const difAvSav = invertForGoalDisplay(rawDifAvSav);
-                const velocidadAvSav = difAvSav / diasRestantes;
-
-                const cumplCapta = metaCExpress > 0 ? (agg.tamTrActivadas / metaCExpress) * 100 : 0;
-                const cumplAvSav = metaSavAv > 0 ? (agg.avSav / metaSavAv) * 100 : 0;
-
-                const digitacionPct = agg.digitacionCount > 0 ? (agg.digitacionSum / agg.digitacionCount) : 0;
-                const aceptacionPct = agg.visitasConOferta > 0 ? (agg.ofertasAceptadas / agg.visitasConOferta) * 100 : 0;
-                const pctDerivado = agg.avSav > 0 ? (agg.derivadosSav / agg.avSav) * 100 : 0;
-
-                rows.push({
-                    supervisor: agg.supervisor,
-                    zona: agg.zona,
-                    sucursalText: Array.from(agg.sucursales).join(', ') || '-',
-                    metaCExpress,
-                    tamTrActivadas: agg.tamTrActivadas,
-                    difCapta,
-                    velocidadCapta,
-                    cumplCapta,
-                    digitacionPct,
-                    aceptacionPct,
-                    metaSavAv,
-                    avSav: agg.avSav,
-                    difAvSav,
-                    velocidadAvSav,
-                    cumplAvSav,
-                    derivadosSav: agg.derivadosSav,
-                    pctDerivado,
-                    visitasConOferta: agg.visitasConOferta,
-                    ofertasAceptadas: agg.ofertasAceptadas
-                });
-            });
-
-            return rows;
-        }
-
-        function renderSignedDiffCell(value, formatter, isMonetary = false) {
-            const num = Number(value) || 0;
-            const prefix = num > 0 ? '+' : '';
-            const formattedAbs = formatter(Math.abs(num));
-            const signStr = num < 0
-                ? (isMonetary ? formattedAbs.replace('$ ', '-$ ') : `-${formattedAbs}`)
-                : (num > 0 ? `${prefix}${formattedAbs}` : formattedAbs);
-
-            // Positivo = falta por lograr (por debajo de la meta) -> tono ámbar/neutro
-            // Negativo = excedente / por sobre la meta -> tono esmeralda
-            const colorCls = num < 0
-                ? 'text-emerald-700 dark:text-emerald-400'
-                : (num > 0 ? 'text-amber-700 dark:text-amber-400' : 'text-slate-700 dark:text-slate-300');
-
-            return `<span class="tabular-nums font-bold ${colorCls}">${signStr}</span>`;
-        }
-
-        function renderCumplimientoSupervisorTab() {
-            const rows = computeCumplimientoSupervisorRows();
-            AppState.cxsCurrentRows = rows;
-
-            const diasRestantes = Math.max(1, Number(AppState.cxsFilters.diasRestantes) || DEFAULT_CXS_DIAS_LAB);
-            const totTr = rows.reduce((a, b) => a + b.tamTrActivadas, 0);
-            const totMetaCapta = rows.reduce((a, b) => a + b.metaCExpress, 0);
-            const totCumplCapta = totMetaCapta > 0 ? (totTr / totMetaCapta) * 100 : 0;
-
-            const rawTotDifCapta = totTr - totMetaCapta;
-            const totDifCapta = invertForGoalDisplay(rawTotDifCapta);
-            const totVelCapta = totDifCapta / diasRestantes;
-
-            const totAvSav = rows.reduce((a, b) => a + b.avSav, 0);
-            const totMetaAvSav = rows.reduce((a, b) => a + b.metaSavAv, 0);
-            const totCumplAvSav = totMetaAvSav > 0 ? (totAvSav / totMetaAvSav) * 100 : 0;
-
-            const rawTotDifAvSav = totAvSav - totMetaAvSav;
-            const totDifAvSav = invertForGoalDisplay(rawTotDifAvSav);
-            const totVelAvSav = totDifAvSav / diasRestantes;
-
-            document.getElementById('cxs-header-zona-sucursal').textContent =
-                `Zona: ${AppState.cxsFilters.zona === 'ALL' ? 'TODAS' : AppState.cxsFilters.zona} | Sucursal: ${AppState.cxsFilters.sucursal === 'ALL' ? 'TODAS' : AppState.cxsFilters.sucursal} | Días Lab: ${diasRestantes}`;
-            document.getElementById('cxs-header-rows-count').textContent = `${rows.length} supervisores`;
-
-            document.getElementById('cxs-hdr-total-tr').textContent = formatInt(totTr);
-            document.getElementById('cxs-hdr-meta-capta').textContent = formatInt(totMetaCapta);
-            document.getElementById('cxs-hdr-cumpl-capta').textContent = formatPct(totCumplCapta);
-            document.getElementById('cxs-hdr-vel-capta').textContent = `${totVelCapta < 0 ? '-' : (totVelCapta > 0 ? '+' : '')}${formatDecimal1(Math.abs(totVelCapta))}`;
-
-            document.getElementById('cxs-hdr-av-sav').textContent = formatCLP(totAvSav);
-            document.getElementById('cxs-hdr-meta-avsav').textContent = formatCLP(totMetaAvSav);
-            document.getElementById('cxs-hdr-cumpl-avsav').textContent = formatPct(totCumplAvSav);
-            const absVelAvSav = formatCLP(Math.abs(totVelAvSav));
-            document.getElementById('cxs-hdr-vel-avsav').textContent = totVelAvSav < 0
-                ? absVelAvSav.replace('$ ', '-$ ')
-                : (totVelAvSav > 0 ? `+${absVelAvSav}` : absVelAvSav);
-
-            const byMayorCapta = [...rows].sort((a, b) => b.tamTrActivadas - a.tamTrActivadas)[0];
-            const byMejorCumplCapta = [...rows].filter(r => r.metaCExpress > 0).sort((a, b) => b.cumplCapta - a.cumplCapta)[0];
-            const byMayorAvSav = [...rows].sort((a, b) => b.avSav - a.avSav)[0];
-            const byMejorCumplAvSav = [...rows].filter(r => r.metaSavAv > 0).sort((a, b) => b.cumplAvSav - a.cumplAvSav)[0];
-
-            const setCxsKpi = (prefix, rec, defaultDetail, detailFn) => {
-                const elN = document.getElementById(`${prefix}-nombre`);
-                const elZ = document.getElementById(`${prefix}-zona`);
-                const elD = document.getElementById(`${prefix}-detail`);
-                if (!rec) {
-                    if (elN) elN.textContent = '-';
-                    if (elZ) elZ.textContent = 'Zona: -';
-                    if (elD) elD.textContent = defaultDetail;
-                    return;
-                }
-                if (elN) elN.textContent = rec.supervisor;
-                if (elZ) elZ.textContent = `Zona: ${rec.zona}`;
-                if (elD) elD.textContent = detailFn(rec);
-            };
-
-            setCxsKpi('cxs-kpi1', byMayorCapta, 'Cantidad: 0 | Cumpl: 0.0%', r => `Cantidad: ${formatInt(r.tamTrActivadas)} | Cumpl: ${formatPct(r.cumplCapta)}`);
-            setCxsKpi('cxs-kpi2', byMejorCumplCapta || byMayorCapta, 'Cantidad: 0 | Cumpl: 0.0%', r => `Cantidad: ${formatInt(r.tamTrActivadas)} | Cumpl: ${formatPct(r.cumplCapta)}`);
-            setCxsKpi('cxs-kpi3', byMayorAvSav, 'Cantidad: $ 0 | Cumpl: 0.0%', r => `Cantidad: ${formatCLP(r.avSav)} | Cumpl: ${formatPct(r.cumplAvSav)}`);
-            setCxsKpi('cxs-kpi4', byMejorCumplAvSav || byMayorAvSav, 'Cantidad: $ 0 | Cumpl: 0.0%', r => `Cantidad: ${formatCLP(r.avSav)} | Cumpl: ${formatPct(r.cumplAvSav)}`);
-
-            const captasTbody = document.getElementById('cxs-captas-tbody');
-            const captasTfoot = document.getElementById('cxs-captas-tfoot');
-            const clearCapBtn = document.getElementById('cxs-captas-btn-clear-highlight');
-            if (clearCapBtn) clearCapBtn.classList.toggle('hidden', !AppState.cxsCaptasSelectedRow);
-
-            if (captasTbody && captasTfoot) {
-                if (rows.length === 0) {
-                    captasTbody.innerHTML = `<tr><td colspan="8" class="py-6 text-center text-slate-400">Sin datos de cumplimiento CAPTAS</td></tr>`;
-                    captasTfoot.innerHTML = '';
-                } else {
-                    const sortedCap = sortItemsCustom(rows, AppState.cxsCaptasSort, ['supervisor']);
-                    updateSortIndicators('.cxsc-sortable', AppState.cxsCaptasSort);
-                    syncSortControls('cxs-captas-sort-key', 'cxs-captas-sort-dir', AppState.cxsCaptasSort);
-
-                    captasTbody.innerHTML = sortedCap.map(r => {
-                        const isSelected = AppState.cxsCaptasSelectedRow && AppState.cxsCaptasSelectedRow === r.supervisor;
-                        const rowCls = isSelected
-                            ? 'selected-row cursor-pointer transition-colors'
-                            : 'hover:bg-blue-50/60 dark:hover:bg-slate-800/60 cursor-pointer transition-colors';
-                        return `
-                            <tr data-cxsc-row="${r.supervisor.replace(/"/g, '&quot;')}" class="${rowCls}">
-                                <td class="py-2 px-3 font-bold text-[#0b2545] dark:text-blue-300 text-center">${r.supervisor}</td>
-                                <td class="py-2 px-3 text-center tabular-nums">${formatInt(r.metaCExpress)}</td>
-                                <td class="py-2 px-3 text-center tabular-nums font-semibold">${formatInt(r.tamTrActivadas)}</td>
-                                <td class="py-2 px-3 text-center">${renderSignedDiffCell(r.difCapta, formatInt, false)}</td>
-                                <td class="py-2 px-3 text-center">${renderSignedDiffCell(r.velocidadCapta, formatDecimal1, false)}</td>
-                                <td class="py-2 px-3 text-center tabular-nums font-bold ${r.cumplCapta >= 100 ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-800 dark:text-slate-200'}">${formatPct(r.cumplCapta)}</td>
-                                <td class="py-2 px-3 text-center tabular-nums">${formatPct(r.digitacionPct)}</td>
-                                <td class="py-2 px-3 text-center tabular-nums font-semibold text-indigo-700 dark:text-indigo-300">${formatPct(r.aceptacionPct)}</td>
-                            </tr>
-                        `;
-                    }).join('');
-
-                    captasTbody.querySelectorAll('tr[data-cxsc-row]').forEach(tr => {
-                        tr.addEventListener('click', () => {
-                            const supName = tr.getAttribute('data-cxsc-row') || '';
-                            AppState.cxsCaptasSelectedRow = AppState.cxsCaptasSelectedRow === supName ? '' : supName;
-                            renderCumplimientoSupervisorTab();
-                        });
-                    });
-
-                    const totDig = rows.length > 0 ? rows.reduce((a, b) => a + b.digitacionPct, 0) / rows.length : 0;
-                    const totVisOf = rows.reduce((a, b) => a + b.visitasConOferta, 0);
-                    const totOfAcep = rows.reduce((a, b) => a + b.ofertasAceptadas, 0);
-                    const totAcepPct = totVisOf > 0 ? (totOfAcep / totVisOf) * 100 : 0;
-
-                    captasTfoot.innerHTML = `
-                        <tr>
-                            <td class="py-2.5 px-3 text-center">TOTAL</td>
-                            <td class="py-2.5 px-3 text-center tabular-nums">${formatInt(totMetaCapta)}</td>
-                            <td class="py-2.5 px-3 text-center tabular-nums">${formatInt(totTr)}</td>
-                            <td class="py-2.5 px-3 text-center">${renderSignedDiffCell(totDifCapta, formatInt, false)}</td>
-                            <td class="py-2.5 px-3 text-center">${renderSignedDiffCell(totVelCapta, formatDecimal1, false)}</td>
-                            <td class="py-2.5 px-3 text-center tabular-nums text-emerald-700 dark:text-emerald-400">${formatPct(totCumplCapta)}</td>
-                            <td class="py-2.5 px-3 text-center tabular-nums">${formatPct(totDig)}</td>
-                            <td class="py-2.5 px-3 text-center tabular-nums text-indigo-700 dark:text-indigo-300">${formatPct(totAcepPct)}</td>
-                        </tr>
-                    `;
-                }
-            }
-
-            const avsavTbody = document.getElementById('cxs-avsav-tbody');
-            const avsavTfoot = document.getElementById('cxs-avsav-tfoot');
-            const clearAvBtn = document.getElementById('cxs-avsav-btn-clear-highlight');
-            if (clearAvBtn) clearAvBtn.classList.toggle('hidden', !AppState.cxsAvsavSelectedRow);
-
-            if (avsavTbody && avsavTfoot) {
-                if (rows.length === 0) {
-                    avsavTbody.innerHTML = `<tr><td colspan="8" class="py-6 text-center text-slate-400">Sin datos de cumplimiento AV/SAV</td></tr>`;
-                    avsavTfoot.innerHTML = '';
-                } else {
-                    const sortedAv = sortItemsCustom(rows, AppState.cxsAvsavSort, ['supervisor']);
-                    updateSortIndicators('.cxsa-sortable', AppState.cxsAvsavSort);
-                    syncSortControls('cxs-avsav-sort-key', 'cxs-avsav-sort-dir', AppState.cxsAvsavSort);
-
-                    avsavTbody.innerHTML = sortedAv.map(r => {
-                        const isSelected = AppState.cxsAvsavSelectedRow && AppState.cxsAvsavSelectedRow === r.supervisor;
-                        const rowCls = isSelected
-                            ? 'selected-row cursor-pointer transition-colors'
-                            : 'hover:bg-blue-50/60 dark:hover:bg-slate-800/60 cursor-pointer transition-colors';
-                        return `
-                            <tr data-cxsa-row="${r.supervisor.replace(/"/g, '&quot;')}" class="${rowCls}">
-                                <td class="py-2 px-3 font-bold text-[#0b2545] dark:text-blue-300 text-center">${r.supervisor}</td>
-                                <td class="py-2 px-3 text-center tabular-nums">${formatCLP(r.metaSavAv)}</td>
-                                <td class="py-2 px-3 text-center tabular-nums font-semibold">${formatCLP(r.avSav)}</td>
-                                <td class="py-2 px-3 text-center">${renderSignedDiffCell(r.difAvSav, formatCLP, true)}</td>
-                                <td class="py-2 px-3 text-center">${renderSignedDiffCell(r.velocidadAvSav, formatCLP, true)}</td>
-                                <td class="py-2 px-3 text-center tabular-nums font-bold ${r.cumplAvSav >= 100 ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-800 dark:text-slate-200'}">${formatPct(r.cumplAvSav)}</td>
-                                <td class="py-2 px-3 text-center tabular-nums">${formatCLP(r.derivadosSav)}</td>
-                                <td class="py-2 px-3 text-center tabular-nums font-semibold text-indigo-700 dark:text-indigo-300">${formatPct(r.pctDerivado)}</td>
-                            </tr>
-                        `;
-                    }).join('');
-
-                    avsavTbody.querySelectorAll('tr[data-cxsa-row]').forEach(tr => {
-                        tr.addEventListener('click', () => {
-                            const supName = tr.getAttribute('data-cxsa-row') || '';
-                            AppState.cxsAvsavSelectedRow = AppState.cxsAvsavSelectedRow === supName ? '' : supName;
-                            renderCumplimientoSupervisorTab();
-                        });
-                    });
-
-                    const totDeriv = rows.reduce((a, b) => a + b.derivadosSav, 0);
-                    const totPctDeriv = totAvSav > 0 ? (totDeriv / totAvSav) * 100 : 0;
-
-                    avsavTfoot.innerHTML = `
-                        <tr>
-                            <td class="py-2.5 px-3 text-center">TOTAL</td>
-                            <td class="py-2.5 px-3 text-center tabular-nums">${formatCLP(totMetaAvSav)}</td>
-                            <td class="py-2.5 px-3 text-center tabular-nums">${formatCLP(totAvSav)}</td>
-                            <td class="py-2.5 px-3 text-center">${renderSignedDiffCell(totDifAvSav, formatCLP, true)}</td>
-                            <td class="py-2.5 px-3 text-center">${renderSignedDiffCell(totVelAvSav, formatCLP, true)}</td>
-                            <td class="py-2.5 px-3 text-center tabular-nums text-emerald-700 dark:text-emerald-400">${formatPct(totCumplAvSav)}</td>
-                            <td class="py-2.5 px-3 text-center tabular-nums">${formatCLP(totDeriv)}</td>
-                            <td class="py-2.5 px-3 text-center tabular-nums text-indigo-700 dark:text-indigo-300">${formatPct(totPctDeriv)}</td>
-                        </tr>
-                    `;
-                }
-            }
-        }
-
-        /* =========================================================================
-           EXPORTACIÓN A PNG Y PDF CON html2canvas + jsPDF
-           ========================================================================= */
-        async function captureElementToCanvas(element, bgColor) {
-            const substitutes = [];
-            element.querySelectorAll('select').forEach(sel => {
-                const selectedText = sel.options[sel.selectedIndex]?.text || '';
-                const div = document.createElement('div');
-                div.className = 'export-select-substitute w-full rounded-md border-2 border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-medium text-xs sm:text-sm px-3 py-2 flex items-center';
-                div.textContent = selectedText;
-                sel.style.display = 'none';
-                sel.parentNode.insertBefore(div, sel.nextSibling);
-                substitutes.push({ sel, div });
-            });
-
-            const origOverflow = element.style.overflow;
-            element.classList.add('exporting-capture');
-            element.style.overflow = 'visible';
-
-            const scrollContainers = [];
-            element.querySelectorAll('.overflow-x-auto, .overflow-y-auto, .overflow-hidden').forEach(sc => {
-                scrollContainers.push({
-                    el: sc,
-                    overflowX: sc.style.overflowX,
-                    overflowY: sc.style.overflowY,
-                    overflow: sc.style.overflow,
-                    maxHeight: sc.style.maxHeight
-                });
-                sc.style.overflowX = 'visible';
-                sc.style.overflowY = 'visible';
-                sc.style.overflow = 'visible';
-                sc.style.maxHeight = 'none';
-            });
-
-            await new Promise(resolve => setTimeout(resolve, 120));
-
-            try {
-                return await html2canvas(element, {
-                    scale: 2,
-                    useCORS: true,
-                    backgroundColor: bgColor,
-                    logging: false,
-                    windowWidth: 1480,
-                    scrollX: 0,
-                    scrollY: 0
-                });
-            } finally {
-                scrollContainers.forEach(item => {
-                    item.el.style.overflowX = item.overflowX;
-                    item.el.style.overflowY = item.overflowY;
-                    item.el.style.overflow = item.overflow;
-                    item.el.style.maxHeight = item.maxHeight;
-                });
-                element.classList.remove('exporting-capture');
-                element.style.overflow = origOverflow;
-                substitutes.forEach(({ sel, div }) => {
-                    sel.style.display = '';
-                    if (div.parentNode) div.parentNode.removeChild(div);
-                });
-            }
-        }
-
-        async function exportElementAsPng(elementId, filenamePrefix) {
-            const element = document.getElementById(elementId);
-            if (!element || element.classList.contains('hidden')) {
-                notifyUser('No hay contenido visible para exportar en esta pestaña.', 'warning');
-                return;
-            }
-            const isDark = document.documentElement.classList.contains('dark');
-            const bgColor = isDark ? '#020617' : '#f4f6f9';
-            notifyUser('Generando imagen PNG de alta resolución...', 'info');
-            try {
-                const canvas = await captureElementToCanvas(element, bgColor);
-                const link = document.createElement('a');
-                const stamp = new Date().toISOString().slice(0, 10);
-                link.download = `${filenamePrefix}_${stamp}.png`;
-                link.href = canvas.toDataURL('image/png', 1.0);
-                link.click();
-                notifyUser('PNG exportado correctamente.', 'success');
-            } catch (err) {
-                console.error('Error exportando PNG:', err);
-                notifyUser('No se pudo exportar la imagen PNG.', 'error');
-            }
-        }
-
-        function getActiveMainElementId() {
-            const map = {
-                'av-sav': 'tab-panel-av-sav',
-                'captacion': 'tab-panel-captacion',
-                'supervisor': 'dashboard-main-container',
-                'vendedores-cero': 'tab-panel-vendedores-cero',
-                'cumplimiento-supervisor': 'tab-panel-cumplimiento-supervisor'
-            };
-            return map[AppState.activeTab] || 'tab-panel-av-sav';
-        }
-
-        async function exportActiveTabAsPdf() {
-            const elementId = getActiveMainElementId();
-            const element = document.getElementById(elementId);
-            if (!element || element.classList.contains('hidden')) {
-                notifyUser('No hay reporte visible para exportar en PDF.', 'warning');
-                return;
-            }
-            if (!window.jspdf || !window.jspdf.jsPDF) {
-                notifyUser('La librería jsPDF no está disponible.', 'error');
-                return;
-            }
-
-            const isDark = document.documentElement.classList.contains('dark');
-            const bgColor = isDark ? '#020617' : '#f4f6f9';
-            notifyUser('Generando PDF del reporte...', 'info');
-
-            try {
-                const canvas = await captureElementToCanvas(element, bgColor);
-                const imgData = canvas.toDataURL('image/jpeg', 0.95);
-                const { jsPDF } = window.jspdf;
-
-                const pdf = new jsPDF({
-                    orientation: 'landscape',
-                    unit: 'pt',
-                    format: 'a4'
-                });
-
-                const pageWidth = pdf.internal.pageSize.getWidth();
-                const pageHeight = pdf.internal.pageSize.getHeight();
-                const margin = 18;
-                const usableWidth = pageWidth - margin * 2;
-                const usableHeight = pageHeight - margin * 2;
-
-                const scaledHeight = (canvas.height * usableWidth) / canvas.width;
-
-                if (scaledHeight <= usableHeight) {
-                    pdf.addImage(imgData, 'JPEG', margin, margin, usableWidth, scaledHeight);
-                } else {
-                    const totalPages = Math.ceil(scaledHeight / usableHeight);
-                    const sourcePageHeightPx = (canvas.width * usableHeight) / usableWidth;
-
-                    for (let pageIdx = 0; pageIdx < totalPages; pageIdx++) {
-                        if (pageIdx > 0) pdf.addPage();
-                        const sy = Math.floor(pageIdx * sourcePageHeightPx);
-                        const sh = Math.min(canvas.height - sy, Math.ceil(sourcePageHeightPx));
-                        if (sh <= 0) break;
-
-                        const pageCanvas = document.createElement('canvas');
-                        pageCanvas.width = canvas.width;
-                        pageCanvas.height = sh;
-                        const ctx = pageCanvas.getContext('2d');
-                        ctx.fillStyle = bgColor;
-                        ctx.fillRect(0, 0, pageCanvas.width, pageCanvas.height);
-                        ctx.drawImage(canvas, 0, sy, canvas.width, sh, 0, 0, canvas.width, sh);
-
-                        const pageImgData = pageCanvas.toDataURL('image/jpeg', 0.95);
-                        const drawH = (sh * usableWidth) / canvas.width;
-                        pdf.addImage(pageImgData, 'JPEG', margin, margin, usableWidth, drawH);
-                    }
-                }
-
-                const stamp = new Date().toISOString().slice(0, 10);
-                pdf.save(`Pulso_Diario_${AppState.activeTab}_${stamp}.pdf`);
-                notifyUser('PDF exportado correctamente.', 'success');
-            } catch (err) {
-                console.error('Error exportando PDF:', err);
-                notifyUser('No se pudo exportar el archivo PDF.', 'error');
-            }
-        }
-
-        /* =========================================================================
-           INICIALIZACIÓN Y EVENT LISTENERS
-           ========================================================================= */
-        function initEventListeners() {
-            document.querySelectorAll('.tab-switch-btn').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    const tab = btn.getAttribute('data-tab');
-                    if (tab) switchTab(tab);
-                });
-            });
-
-            document.getElementById('btn-sync-gsheet')?.addEventListener('click', () => syncFromGoogleSheet({ silentToast: false }));
-            document.getElementById('btn-hero-connect-gs')?.addEventListener('click', () => syncFromGoogleSheet({ silentToast: false }));
-            document.getElementById('btn-refresh-report')?.addEventListener('click', handleRefreshReportClick);
-
-            document.getElementById('auto-refresh-select')?.addEventListener('change', (e) => {
-                const mins = Number(e.target.value);
-                GoogleSheetConfig.autoRefreshMinutes = Number.isFinite(mins) ? mins : 5;
-                startAutoRefreshTimer();
-                if (GoogleSheetConfig.autoRefreshMinutes > 0) {
-                    notifyUser(`Auto-actualización configurada cada ${GoogleSheetConfig.autoRefreshMinutes} min.`, 'info');
-                } else {
-                    notifyUser('Auto-actualización desactivada (modo manual).', 'info');
-                }
-            });
-
-            document.getElementById('btn-export-full-png')?.addEventListener('click', () => {
-                exportElementAsPng(getActiveMainElementId(), `Pulso_Diario_${AppState.activeTab}`);
-            });
-            document.getElementById('btn-export-full-pdf')?.addEventListener('click', exportActiveTabAsPdf);
-
-            document.getElementById('btn-theme-toggle')?.addEventListener('click', () => {
-                const html = document.documentElement;
-                html.classList.toggle('dark');
-                const isDark = html.classList.contains('dark');
-                html.classList.toggle('light', !isDark);
-            });
-
-            // AV/SAV Sucursal/Zona
-            document.getElementById('av-filter-zona')?.addEventListener('change', (e) => {
-                AppState.avZonaFilter = e.target.value;
-                if (AppState.avSelectedZona && AppState.avZonaFilter !== 'ALL' && AppState.avSelectedZona !== AppState.avZonaFilter) {
-                    AppState.avSelectedZona = '';
-                }
-                AppState.avSelectedSucursal = '';
-                renderAvSavTab();
-            });
-            document.getElementById('av-btn-clear-filter')?.addEventListener('click', () => {
-                AppState.avZonaFilter = 'ALL';
-                AppState.avSelectedZona = '';
-                AppState.avSelectedSucursal = '';
-                const el = document.getElementById('av-filter-zona');
-                if (el) el.value = 'ALL';
-                renderAvSavTab();
-            });
-            document.getElementById('av-zonas-btn-clear-highlight')?.addEventListener('click', () => {
-                AppState.avSelectedZona = '';
-                renderAvSavTab();
-            });
-            document.getElementById('av-btn-clear-row-highlight')?.addEventListener('click', () => {
-                AppState.avSelectedSucursal = '';
-                renderAvSavTab();
-            });
-
-            document.querySelectorAll('.avz-sortable').forEach(th => {
-                th.addEventListener('click', () => {
-                    const key = th.getAttribute('data-avz-sort');
-                    if (!key) return;
-                    if (AppState.avZonasSort.key === key) {
-                        AppState.avZonasSort.dir = AppState.avZonasSort.dir === 'asc' ? 'desc' : 'asc';
-                    } else {
-                        AppState.avZonasSort.key = key;
-                        AppState.avZonasSort.dir = key === 'label' ? 'asc' : 'desc';
-                    }
-                    renderAvSavTab();
-                });
-            });
-            document.getElementById('av-zonas-sort-key')?.addEventListener('change', (e) => {
-                AppState.avZonasSort.key = e.target.value;
-                AppState.avZonasSort.dir = e.target.value === 'label' ? 'asc' : 'desc';
-                renderAvSavTab();
-            });
-            document.getElementById('av-zonas-sort-dir')?.addEventListener('click', () => {
-                AppState.avZonasSort.dir = AppState.avZonasSort.dir === 'asc' ? 'desc' : 'asc';
-                renderAvSavTab();
-            });
-
-            document.querySelectorAll('.avs-sortable').forEach(th => {
-                th.addEventListener('click', () => {
-                    const key = th.getAttribute('data-avs-sort');
-                    if (!key) return;
-                    if (AppState.avSucSort.key === key) {
-                        AppState.avSucSort.dir = AppState.avSucSort.dir === 'asc' ? 'desc' : 'asc';
-                    } else {
-                        AppState.avSucSort.key = key;
-                        AppState.avSucSort.dir = (key === 'sucursal' || key === 'zona') ? 'asc' : 'desc';
-                    }
-                    renderAvSavTab();
-                });
-            });
-            document.getElementById('av-suc-sort-key')?.addEventListener('change', (e) => {
-                AppState.avSucSort.key = e.target.value;
-                AppState.avSucSort.dir = (e.target.value === 'sucursal' || e.target.value === 'zona') ? 'asc' : 'desc';
-                renderAvSavTab();
-            });
-            document.getElementById('av-suc-sort-dir')?.addEventListener('click', () => {
-                AppState.avSucSort.dir = AppState.avSucSort.dir === 'asc' ? 'desc' : 'asc';
-                renderAvSavTab();
-            });
-
-            document.getElementById('btn-export-av-zonas-png')?.addEventListener('click', () => exportElementAsPng('section-av-zonas', 'AV_SAV_Zonas'));
-            document.getElementById('btn-export-av-suc-png')?.addEventListener('click', () => exportElementAsPng('section-av-sucursal', 'AV_SAV_Sucursal'));
-
-            // Captación Sucursal/Zona
-            document.getElementById('cap-filter-zona')?.addEventListener('change', (e) => {
-                AppState.capZonaFilter = e.target.value;
-                if (AppState.capSelectedZona && AppState.capZonaFilter !== 'ALL' && AppState.capSelectedZona !== AppState.capZonaFilter) {
-                    AppState.capSelectedZona = '';
-                }
-                AppState.capSelectedSucursal = '';
-                renderCaptacionTab();
-            });
-            document.getElementById('cap-btn-clear-filter')?.addEventListener('click', () => {
-                AppState.capZonaFilter = 'ALL';
-                AppState.capSelectedZona = '';
-                AppState.capSelectedSucursal = '';
-                const el = document.getElementById('cap-filter-zona');
-                if (el) el.value = 'ALL';
-                renderCaptacionTab();
-            });
-            document.getElementById('cap-zonas-btn-clear-highlight')?.addEventListener('click', () => {
-                AppState.capSelectedZona = '';
-                renderCaptacionTab();
-            });
-            document.getElementById('cap-btn-clear-row-highlight')?.addEventListener('click', () => {
-                AppState.capSelectedSucursal = '';
-                renderCaptacionTab();
-            });
-
-            document.querySelectorAll('.capz-sortable').forEach(th => {
-                th.addEventListener('click', () => {
-                    const key = th.getAttribute('data-capz-sort');
-                    if (!key) return;
-                    if (AppState.capZonasSort.key === key) {
-                        AppState.capZonasSort.dir = AppState.capZonasSort.dir === 'asc' ? 'desc' : 'asc';
-                    } else {
-                        AppState.capZonasSort.key = key;
-                        AppState.capZonasSort.dir = key === 'label' ? 'asc' : 'desc';
-                    }
-                    renderCaptacionTab();
-                });
-            });
-            document.getElementById('cap-zonas-sort-key')?.addEventListener('change', (e) => {
-                AppState.capZonasSort.key = e.target.value;
-                AppState.capZonasSort.dir = e.target.value === 'label' ? 'asc' : 'desc';
-                renderCaptacionTab();
-            });
-            document.getElementById('cap-zonas-sort-dir')?.addEventListener('click', () => {
-                AppState.capZonasSort.dir = AppState.capZonasSort.dir === 'asc' ? 'desc' : 'asc';
-                renderCaptacionTab();
-            });
-
-            document.querySelectorAll('.caps-sortable').forEach(th => {
-                th.addEventListener('click', () => {
-                    const key = th.getAttribute('data-caps-sort');
-                    if (!key) return;
-                    if (AppState.capSucSort.key === key) {
-                        AppState.capSucSort.dir = AppState.capSucSort.dir === 'asc' ? 'desc' : 'asc';
-                    } else {
-                        AppState.capSucSort.key = key;
-                        AppState.capSucSort.dir = key === 'sucursal' ? 'asc' : 'desc';
-                    }
-                    renderCaptacionTab();
-                });
-            });
-            document.getElementById('cap-suc-sort-key')?.addEventListener('change', (e) => {
-                AppState.capSucSort.key = e.target.value;
-                AppState.capSucSort.dir = e.target.value === 'sucursal' ? 'asc' : 'desc';
-                renderCaptacionTab();
-            });
-            document.getElementById('cap-suc-sort-dir')?.addEventListener('click', () => {
-                AppState.capSucSort.dir = AppState.capSucSort.dir === 'asc' ? 'desc' : 'asc';
-                renderCaptacionTab();
-            });
-
-            document.getElementById('btn-export-cap-zonas-png')?.addEventListener('click', () => exportElementAsPng('section-cap-zonas', 'Captacion_Zonas'));
-            document.getElementById('btn-export-cap-suc-png')?.addEventListener('click', () => exportElementAsPng('section-cap-sucursal', 'Captacion_Sucursal'));
-
-            // Detalle Supervisor/Vendedor
-            document.getElementById('filter-zona')?.addEventListener('change', (e) => {
-                AppState.filters.zona = e.target.value;
-                AppState.filters.sucursal = 'ALL';
-                AppState.supSelectedRow = '';
-                AppState.aviSelectedRow = '';
-                AppState.aviPagination.currentPage = 1;
-                populateFilters();
-                applyFiltersAndRender();
-            });
-            document.getElementById('filter-sucursal')?.addEventListener('change', (e) => {
-                AppState.filters.sucursal = e.target.value;
-                AppState.supSelectedRow = '';
-                AppState.aviSelectedRow = '';
-                AppState.aviPagination.currentPage = 1;
-                populateFilters();
-                applyFiltersAndRender();
-            });
-            document.getElementById('filter-fecha')?.addEventListener('change', (e) => {
-                AppState.filters.fecha = e.target.value;
-                AppState.aviPagination.currentPage = 1;
-                applyFiltersAndRender();
-            });
-
-            const supBtn = document.getElementById('btn-supervisor-dropdown');
-            const supMenu = document.getElementById('supervisor-dropdown-menu');
-            supBtn?.addEventListener('click', (e) => {
-                e.stopPropagation();
-                const isHidden = supMenu?.classList.contains('hidden');
-                supMenu?.classList.toggle('hidden', !isHidden);
-                supBtn.setAttribute('aria-expanded', String(Boolean(isHidden)));
-            });
-            supMenu?.addEventListener('click', (e) => e.stopPropagation());
-            document.addEventListener('click', () => {
-                supMenu?.classList.add('hidden');
-                supBtn?.setAttribute('aria-expanded', 'false');
-            });
-
-            document.getElementById('supervisor-dropdown-search')?.addEventListener('input', renderSupervisorDropdownOptions);
-            document.getElementById('btn-sup-select-all')?.addEventListener('click', () => {
-                const allSups = Array.from(document.querySelectorAll('#supervisor-options-list .sup-option-checkbox')).map(cb => cb.value);
-                AppState.filters.supervisores = allSups;
-                AppState.aviPagination.currentPage = 1;
-                updateSupervisorDropdownLabel();
-                renderSupervisorDropdownOptions();
-                applyFiltersAndRender();
-            });
-            document.getElementById('btn-sup-clear-all')?.addEventListener('click', () => {
-                AppState.filters.supervisores = [];
-                AppState.supSelectedRow = '';
-                AppState.aviPagination.currentPage = 1;
-                updateSupervisorDropdownLabel();
-                renderSupervisorDropdownOptions();
-                applyFiltersAndRender();
-            });
-
-            document.getElementById('btn-clear-filters')?.addEventListener('click', () => {
-                AppState.filters = {
-                    zona: 'ALL',
-                    sucursal: 'ALL',
-                    supervisores: [],
-                    fecha: 'ALL',
-                    aviSearch: '',
-                    supSearch: ''
-                };
-                AppState.supSelectedRow = '';
-                AppState.aviSelectedRow = '';
-                AppState.aviPagination.currentPage = 1;
-                const aviSearch = document.getElementById('avi-search-input');
-                const supSearch = document.getElementById('sup-table-search-input');
-                const supDropSearch = document.getElementById('supervisor-dropdown-search');
-                if (aviSearch) aviSearch.value = '';
-                if (supSearch) supSearch.value = '';
-                if (supDropSearch) supDropSearch.value = '';
-                populateFilters();
-                applyFiltersAndRender();
-            });
-
-            document.getElementById('sup-btn-clear-row-highlight')?.addEventListener('click', () => {
-                AppState.supSelectedRow = '';
-                AppState.aviPagination.currentPage = 1;
-                renderSupervisorTable();
-                renderAviTable();
-            });
-            document.getElementById('avi-btn-clear-row-highlight')?.addEventListener('click', () => {
-                AppState.aviSelectedRow = '';
-                renderAviTable();
-            });
-
-            document.querySelectorAll('.sup-sortable').forEach(th => {
-                th.addEventListener('click', () => {
-                    const key = th.getAttribute('data-sup-sort');
-                    if (!key) return;
-                    if (AppState.supSort.key === key) {
-                        AppState.supSort.dir = AppState.supSort.dir === 'asc' ? 'desc' : 'asc';
-                    } else {
-                        AppState.supSort.key = key;
-                        AppState.supSort.dir = key === 'supervisor' ? 'asc' : 'desc';
-                    }
-                    renderSupervisorTable();
-                });
-            });
-            document.getElementById('sup-sort-select')?.addEventListener('change', (e) => {
-                AppState.supSort.key = e.target.value;
-                AppState.supSort.dir = e.target.value === 'supervisor' ? 'asc' : 'desc';
-                renderSupervisorTable();
-            });
-            document.getElementById('sup-sort-dir-btn')?.addEventListener('click', () => {
-                AppState.supSort.dir = AppState.supSort.dir === 'asc' ? 'desc' : 'asc';
-                renderSupervisorTable();
-            });
-            document.getElementById('sup-table-search-input')?.addEventListener('input', (e) => {
-                AppState.filters.supSearch = e.target.value;
-                renderSupervisorTable();
-            });
-
-            document.querySelectorAll('.avi-sortable').forEach(th => {
-                th.addEventListener('click', () => {
-                    const key = th.getAttribute('data-avi-sort');
-                    if (!key) return;
-                    if (AppState.aviSort.key === key) {
-                        AppState.aviSort.dir = AppState.aviSort.dir === 'asc' ? 'desc' : 'asc';
-                    } else {
-                        AppState.aviSort.key = key;
-                        AppState.aviSort.dir = (key === 'nombre' || key === 'supervisorText') ? 'asc' : 'desc';
-                    }
-                    AppState.aviPagination.currentPage = 1;
-                    renderAviTable();
-                });
-            });
-            document.getElementById('avi-sort-select')?.addEventListener('change', (e) => {
-                AppState.aviSort.key = e.target.value;
-                AppState.aviSort.dir = (e.target.value === 'nombre' || e.target.value === 'supervisorText') ? 'asc' : 'desc';
-                AppState.aviPagination.currentPage = 1;
-                renderAviTable();
-            });
-            document.getElementById('avi-sort-dir-btn')?.addEventListener('click', () => {
-                AppState.aviSort.dir = AppState.aviSort.dir === 'asc' ? 'desc' : 'asc';
-                AppState.aviPagination.currentPage = 1;
-                renderAviTable();
-            });
-            document.getElementById('avi-search-input')?.addEventListener('input', (e) => {
-                AppState.filters.aviSearch = e.target.value;
-                AppState.aviPagination.currentPage = 1;
-                renderAviTable();
-            });
-            document.getElementById('avi-page-size')?.addEventListener('change', (e) => {
-                AppState.aviPagination.pageSize = e.target.value;
-                AppState.aviPagination.currentPage = 1;
-                renderAviTable();
-            });
-
-            document.getElementById('btn-export-sup-png')?.addEventListener('click', () => exportElementAsPng('section-detalle-supervisores', 'Resumen_Supervisores'));
-            document.getElementById('btn-export-avi-png')?.addEventListener('click', () => exportElementAsPng('section-detalle-avi', 'Detalle_AVI_Asesores'));
-
-            // Vendedores en 0
-            document.getElementById('cero-filter-zona')?.addEventListener('change', (e) => {
-                AppState.ceroFilters.zona = e.target.value;
-                AppState.ceroFilters.sucursal = 'ALL';
-                AppState.ceroFilters.supervisor = 'ALL';
-                AppState.ceroFilters.tableSupervisor = '';
-                AppState.ceroSelectedRow = '';
-                populateCeroFilters();
-                renderVendedoresCeroTab();
-            });
-            document.getElementById('cero-filter-sucursal')?.addEventListener('change', (e) => {
-                AppState.ceroFilters.sucursal = e.target.value;
-                AppState.ceroFilters.supervisor = 'ALL';
-                AppState.ceroFilters.tableSupervisor = '';
-                AppState.ceroSelectedRow = '';
-                populateCeroFilters();
-                renderVendedoresCeroTab();
-            });
-            document.getElementById('cero-filter-supervisor')?.addEventListener('change', (e) => {
-                AppState.ceroFilters.supervisor = e.target.value;
-                AppState.ceroFilters.tableSupervisor = '';
-                AppState.ceroSelectedRow = '';
-                renderVendedoresCeroTab();
-            });
-            document.getElementById('cero-criterio')?.addEventListener('change', (e) => {
-                AppState.ceroFilters.criterio = e.target.value;
-                AppState.ceroSelectedRow = '';
-                renderVendedoresCeroTab();
-            });
-            document.getElementById('cero-btn-clear-filter')?.addEventListener('click', () => {
-                AppState.ceroFilters = {
-                    zona: 'ALL',
-                    sucursal: 'ALL',
-                    supervisor: 'ALL',
-                    tableSupervisor: '',
-                    criterio: 'OFERTAS_TR_POS_ACT_ZERO',
-                    search: ''
-                };
-                AppState.ceroSelectedRow = '';
-                const sInput = document.getElementById('cero-search-input');
-                const cSel = document.getElementById('cero-criterio');
-                if (sInput) sInput.value = '';
-                if (cSel) cSel.value = 'OFERTAS_TR_POS_ACT_ZERO';
-                populateCeroFilters();
-                renderVendedoresCeroTab();
-            });
-            document.getElementById('cero-sup-btn-clear-filter')?.addEventListener('click', () => {
-                AppState.ceroFilters.tableSupervisor = '';
-                renderVendedoresCeroTab();
-            });
-            document.getElementById('cero-btn-clear-row-highlight')?.addEventListener('click', () => {
-                AppState.ceroSelectedRow = '';
-                renderVendedoresCeroTab();
-            });
-
-            document.querySelectorAll('.cerosup-sortable').forEach(th => {
-                th.addEventListener('click', () => {
-                    const key = th.getAttribute('data-cerosup-sort');
-                    if (!key) return;
-                    if (AppState.ceroSupSort.key === key) {
-                        AppState.ceroSupSort.dir = AppState.ceroSupSort.dir === 'asc' ? 'desc' : 'asc';
-                    } else {
-                        AppState.ceroSupSort.key = key;
-                        AppState.ceroSupSort.dir = (key === 'sucursal' || key === 'supervisor') ? 'asc' : 'desc';
-                    }
-                    renderVendedoresCeroTab();
-                });
-            });
-            document.getElementById('cero-sup-sort-select')?.addEventListener('change', (e) => {
-                AppState.ceroSupSort.key = e.target.value;
-                AppState.ceroSupSort.dir = (e.target.value === 'sucursal' || e.target.value === 'supervisor') ? 'asc' : 'desc';
-                renderVendedoresCeroTab();
-            });
-            document.getElementById('cero-sup-sort-dir-btn')?.addEventListener('click', () => {
-                AppState.ceroSupSort.dir = AppState.ceroSupSort.dir === 'asc' ? 'desc' : 'asc';
-                renderVendedoresCeroTab();
-            });
-
-            document.querySelectorAll('.cero-sortable').forEach(th => {
-                th.addEventListener('click', () => {
-                    const key = th.getAttribute('data-cero-sort');
-                    if (!key) return;
-                    if (AppState.ceroSort.key === key) {
-                        AppState.ceroSort.dir = AppState.ceroSort.dir === 'asc' ? 'desc' : 'asc';
-                    } else {
-                        AppState.ceroSort.key = key;
-                        AppState.ceroSort.dir = (key === 'nombre' || key === 'supervisorText' || key === 'sucursal') ? 'asc' : 'desc';
-                    }
-                    renderVendedoresCeroTab();
-                });
-            });
-            document.getElementById('cero-sort-select')?.addEventListener('change', (e) => {
-                AppState.ceroSort.key = e.target.value;
-                AppState.ceroSort.dir = (e.target.value === 'nombre' || e.target.value === 'supervisorText' || e.target.value === 'sucursal') ? 'asc' : 'desc';
-                renderVendedoresCeroTab();
-            });
-            document.getElementById('cero-sort-dir-btn')?.addEventListener('click', () => {
-                AppState.ceroSort.dir = AppState.ceroSort.dir === 'asc' ? 'desc' : 'asc';
-                renderVendedoresCeroTab();
-            });
-            document.getElementById('cero-search-input')?.addEventListener('input', (e) => {
-                AppState.ceroFilters.search = e.target.value;
-                renderVendedoresCeroTab();
-            });
-
-            document.getElementById('btn-export-cero-sup-png')?.addEventListener('click', () => exportElementAsPng('section-cero-supervisor', 'Porcentaje_Cero_Supervisor'));
-            document.getElementById('btn-export-cero-png')?.addEventListener('click', () => exportElementAsPng('section-vendedores-cero', 'Nomina_Vendedores_en_0'));
-
-            // Cumplimiento X Supervisor
-            document.getElementById('cxs-filter-zona')?.addEventListener('change', (e) => {
-                AppState.cxsFilters.zona = e.target.value;
-                AppState.cxsFilters.sucursal = 'ALL';
-                AppState.cxsCaptasSelectedRow = '';
-                AppState.cxsAvsavSelectedRow = '';
-                populateCxsFilters();
-                renderCumplimientoSupervisorTab();
-            });
-            document.getElementById('cxs-filter-sucursal')?.addEventListener('change', (e) => {
-                AppState.cxsFilters.sucursal = e.target.value;
-                AppState.cxsCaptasSelectedRow = '';
-                AppState.cxsAvsavSelectedRow = '';
-                renderCumplimientoSupervisorTab();
-            });
-            document.getElementById('cxs-dias-restantes')?.addEventListener('change', (e) => {
-                const days = Math.max(1, Number(e.target.value) || DEFAULT_CXS_DIAS_LAB);
-                AppState.cxsFilters.diasRestantes = days;
-                renderCumplimientoSupervisorTab();
-            });
-            document.getElementById('cxs-btn-clear-filter')?.addEventListener('click', () => {
-                AppState.cxsFilters = {
-                    zona: 'ALL',
-                    sucursal: 'ALL',
-                    diasRestantes: DEFAULT_CXS_DIAS_LAB
-                };
-                AppState.cxsCaptasSelectedRow = '';
-                AppState.cxsAvsavSelectedRow = '';
-                populateCxsFilters();
-                renderCumplimientoSupervisorTab();
-            });
-            document.getElementById('cxs-captas-btn-clear-highlight')?.addEventListener('click', () => {
-                AppState.cxsCaptasSelectedRow = '';
-                renderCumplimientoSupervisorTab();
-            });
-            document.getElementById('cxs-avsav-btn-clear-highlight')?.addEventListener('click', () => {
-                AppState.cxsAvsavSelectedRow = '';
-                renderCumplimientoSupervisorTab();
-            });
-
-            document.querySelectorAll('.cxsc-sortable').forEach(th => {
-                th.addEventListener('click', () => {
-                    const key = th.getAttribute('data-cxsc-sort');
-                    if (!key) return;
-                    if (AppState.cxsCaptasSort.key === key) {
-                        AppState.cxsCaptasSort.dir = AppState.cxsCaptasSort.dir === 'asc' ? 'desc' : 'asc';
-                    } else {
-                        AppState.cxsCaptasSort.key = key;
-                        AppState.cxsCaptasSort.dir = key === 'supervisor' ? 'asc' : 'desc';
-                    }
-                    renderCumplimientoSupervisorTab();
-                });
-            });
-            document.getElementById('cxs-captas-sort-key')?.addEventListener('change', (e) => {
-                AppState.cxsCaptasSort.key = e.target.value;
-                AppState.cxsCaptasSort.dir = e.target.value === 'supervisor' ? 'asc' : 'desc';
-                renderCumplimientoSupervisorTab();
-            });
-            document.getElementById('cxs-captas-sort-dir')?.addEventListener('click', () => {
-                AppState.cxsCaptasSort.dir = AppState.cxsCaptasSort.dir === 'asc' ? 'desc' : 'asc';
-                renderCumplimientoSupervisorTab();
-            });
-
-            document.querySelectorAll('.cxsa-sortable').forEach(th => {
-                th.addEventListener('click', () => {
-                    const key = th.getAttribute('data-cxsa-sort');
-                    if (!key) return;
-                    if (AppState.cxsAvsavSort.key === key) {
-                        AppState.cxsAvsavSort.dir = AppState.cxsAvsavSort.dir === 'asc' ? 'desc' : 'asc';
-                    } else {
-                        AppState.cxsAvsavSort.key = key;
-                        AppState.cxsAvsavSort.dir = key === 'supervisor' ? 'asc' : 'desc';
-                    }
-                    renderCumplimientoSupervisorTab();
-                });
-            });
-            document.getElementById('cxs-avsav-sort-key')?.addEventListener('change', (e) => {
-                AppState.cxsAvsavSort.key = e.target.value;
-                AppState.cxsAvsavSort.dir = e.target.value === 'supervisor' ? 'asc' : 'desc';
-                renderCumplimientoSupervisorTab();
-            });
-            document.getElementById('cxs-avsav-sort-dir')?.addEventListener('click', () => {
-                AppState.cxsAvsavSort.dir = AppState.cxsAvsavSort.dir === 'asc' ? 'desc' : 'asc';
-                renderCumplimientoSupervisorTab();
-            });
-
-            document.getElementById('btn-export-cxs-captas-png')?.addEventListener('click', () => exportElementAsPng('section-cxs-captas', 'Cumplimiento_CAPTAS_Supervisor'));
-            document.getElementById('btn-export-cxs-avsav-png')?.addEventListener('click', () => exportElementAsPng('section-cxs-avsav', 'Cumplimiento_AV_SAV_Supervisor'));
-        }
-
-        document.addEventListener('DOMContentLoaded', () => {
-            populateCxsFilters();
-            initEventListeners();
-            startAutoRefreshTimer();
-            syncFromGoogleSheet({ silentToast: true });
-        });
-    </script>
-</body>
-</html>
+                            <tr data-av-suc-row="${s.sucursal}" class="cursor-pointer transition-colors ${isSelected ? 'selected-row font-semibold' : 'hover:bg-blue-50/70 dark:hover:bg-slate-800/60'}">
+                                <td class="py-2.5 px-3 text-center font-semibold text-slate-900 dark:text-white">${s.sucursal}</td>
+                                <td class="py-2.5 px-3 text-center font-semibold text-[#0b2545] dark:text-blue-300">${s.zona}</td>
+                                <td class="py-2.5 px-3 text-center tabular-nums font-semibold">${formatCLP(s.ventaTotal)}</td>
+                                <td class="py-2.5 px-3 text-center tabular-nums">${formatCLP(s.metaAcum)}</td>
+                                <td class="py-2.5 px-3 text-center tabular-nums font-bold ${s.cumpl >= 100 ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-800 dark:text-slate-200'}">${formatPct(s.cumpl)}</td>
+                                <td class="py-2.5 px-3 text-center tabular-nums">${formatInt(s.trxTotales)}</td>
+                                <td class="py-2.5 px-3 text-center tabular-nums font-semibold">${formatCLP(s.derivados)}</td>
+                                <td class="py-2.5 px-3
