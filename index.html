@@ -603,7 +603,15 @@
                     <div class="min-w-0 flex-1">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <span id="sucursal-exec-msg-title" class="text-[11px] font-bold uppercase tracking-wider text-[#08203e]">Mensaje Ejecutivo • Meta NPS 46%</span>
-                            <span id="sucursal-exec-msg-badge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 tabular-nums">Meta: 46.0%</span>
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <span id="sucursal-exec-msg-badge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 tabular-nums">Meta: 46.0%</span>
+                                <button id="btn-export-sucursal-msg-png" type="button" data-html2canvas-ignore="true" title="Exportar mensaje ejecutivo como imagen PNG" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[#08203e] hover:bg-[#133863] text-white transition">
+                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                                    </svg>
+                                    <span>PNG Mensaje</span>
+                                </button>
+                            </div>
                         </div>
                         <div id="sucursal-exec-msg-single">
                             <p id="sucursal-exec-msg-text" class="text-sm sm:text-base font-bold text-slate-900 mt-1 leading-snug">
@@ -4040,6 +4048,7 @@
             });
             document.getElementById('btn-export-zona-png').addEventListener('click', () => exportElementToPng('section-nps-zona', 'NPS_por_Zona'));
             document.getElementById('btn-export-sucursal-png').addEventListener('click', () => exportElementToPng('section-nps-sucursal', 'NPS_por_Sucursal'));
+            document.getElementById('btn-export-sucursal-msg-png').addEventListener('click', () => exportElementToPng('sucursal-exec-message-box', 'Mensaje_Ejecutivo_Sucursal_Zona'));
             document.getElementById('btn-export-asistentes-png').addEventListener('click', () => exportElementToPng('section-asistentes', 'Asistentes_Comerciales'));
             document.getElementById('btn-export-evo-zona-png').addEventListener('click', () => exportElementToPng('section-evo-zona', 'Evolutivo_Mensual_Zona'));
             document.getElementById('btn-export-evo-sucursal-png').addEventListener('click', () => exportElementToPng('section-evo-sucursal', 'Evolutivo_Mensual_Sucursal'));
