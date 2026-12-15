@@ -2012,121 +2012,168 @@
         }
 
         /* =========================================================================
-           2. PARSER HOJA "Asoc. Credito" / "No Asoc. Credito" DESDE FILA 14
+           2. PARSER HOJA "Asoc. Credito" / "No Asoc. Credito" (DETECCIÓN DINÁMICA)
            ========================================================================= */
         function parseAsocCreditoSheet(worksheet) {
             if (!worksheet) return { zonaRows: [], totalPais: null, sucRows: [] };
             const matrix = XLSX.utils.sheet_to_json(worksheet, { header: 1, raw: true, defval: '', blankrows: true });
-            if (!matrix || matrix.length < 10) return { zonaRows: [], totalPais: null, sucRows: [] };
+            if (!matrix || matrix.length < 5) return { zonaRows: [], totalPais: null, sucRows: [] };
 
             const zonaRows = [];
             let totalPais = null;
             const sucRows = [];
 
-            let headerRowIdx = 8;
-            for (let r = 5; r <= Math.min(13, matrix.length - 1); r++) {
-                const normR = (matrix[r] || []).map(c => normalizeText(c));
-                if (normR.includes('sucursal') || normR.includes('meta seg') || normR.includes('n total')) {
+            // Buscar la fila de encabezados de columna ("Sucursal" + "Meta Seg" / "Seg. Vida" / "N total")
+            let headerRowIdx = -1;
+            for (let r = 0; r < Math.min(20, matrix.length); r++) {
+                const normCells = (matrix[r] || []).map(c => normalizeText(c));
+                const hasSuc = normCells.some(h => h === 'sucursal');
+                const hasMetric = normCells.some(h =>
+                    h === 'meta seg' || h === 'meta seg.' ||
+                    h === 'seg. vida' || h === 'seg vida' ||
+                    h === 'n total' || h === 'ntotal'
+                );
+                if (hasSuc && hasMetric) {
                     headerRowIdx = r;
                     break;
                 }
             }
-            const headerRow = (matrix[headerRowIdx] || []).map(c => normalizeText(c));
+            if (headerRowIdx === -1) headerRowIdx = 8;
 
-            const idxZonaCol = headerRow.findIndex(h => h === 'zona');
-            const idxSucCol = headerRow.findIndex(h => h === 'sucursal');
+            const groupRow = headerRowIdx > 0 ? (matrix[headerRowIdx - 1] || []).map(c => normalizeText(c)) : [];
+            const colHeaders = (matrix[headerRowIdx] || []).map(c => normalizeText(c));
+            const maxCols = Math.max(groupRow.length, colHeaders.length);
 
-            // Localizar todas las columnas "meta seg", "n total" y "meta total" por encabezado
-            const metaSegCols = [];
-            headerRow.forEach((h, idx) => {
-                if (h === 'meta seg' || h === 'meta seg.') metaSegCols.push(idx);
-            });
-            const idxVaMetaTotalCol = metaSegCols.length >= 1 ? metaSegCols[0] : -1;
-            const idxSaludMetaTotalCol = metaSegCols.length >= 2 ? metaSegCols[1] : -1;
+            // Detectar rangos de secciones en la fila superior de grupo
+            const sectionSpans = [];
+            for (let c = 0; c < maxCols; c++) {
+                const g = groupRow[c] || '';
+                if (!g) continue;
+                let endCol = c;
+                while (endCol + 1 < maxCols && (!groupRow[endCol + 1] || normalizeText(groupRow[endCol + 1]) === g)) {
+                    endCol++;
+                }
+                sectionSpans.push({ name: g, start: c, end: endCol });
+                c = endCol;
+            }
 
-            const idxNTotalCol = headerRow.findIndex(h => h === 'n total' || h === 'ntotal');
-            const idxMetaTotalCol = headerRow.findIndex(h => h === 'meta total');
+            function findColInSpan(startCol, endCol, predicates) {
+                for (let c = startCol; c <= endCol; c++) {
+                    const h = colHeaders[c] || '';
+                    if (!h) continue;
+                    for (const pred of predicates) {
+                        if (pred(h)) return c;
+                    }
+                }
+                return -1;
+            }
+
+            function findColGlobal(predicates) {
+                for (let c = 0; c < colHeaders.length; c++) {
+                    const h = colHeaders[c] || '';
+                    if (!h) continue;
+                    for (const pred of predicates) {
+                        if (pred(h)) return c;
+                    }
+                }
+                return -1;
+            }
+
+            const vaSpan = sectionSpans.find(s => s.name.includes('vida asistida'));
+            const saludSpan = sectionSpans.find(s => s.name.includes('salud ccss'));
+            const totalVsSpan = sectionSpans.find(s => s.name.includes('total vida') || s.name.includes('vida + salud'));
+            const campSpan = sectionSpans.find(s => s.name.includes('campana') || s.name.includes('diciembre'));
+
+            const idxZonaCol = findColGlobal([h => h === 'zona']);
+            const idxSucCol = findColGlobal([h => h === 'sucursal']);
+
+            // Sección VIDA ASISTIDA CCSS
+            const vaStart = vaSpan ? vaSpan.start : 0;
+            const vaEnd = vaSpan ? vaSpan.end : Math.max(0, (saludSpan ? saludSpan.start - 1 : colHeaders.length - 1));
+            const idxVaMetaSeg = findColInSpan(vaStart, vaEnd, [h => h === 'meta seg' || h === 'meta seg.']);
+            const idxVaMetaAcum = findColInSpan(vaStart, vaEnd, [h => h.includes('meta acum')]);
+            const idxSegVida = findColInSpan(vaStart, vaEnd, [h => h === 'seg. vida' || h === 'seg vida']);
+            const idxSegVidaBonif = findColInSpan(vaStart, vaEnd, [h => h.includes('bonific')]);
+            const idxVaSegTotal = findColInSpan(vaStart, vaEnd, [h => h === 'seg total' || h === 'seg. total']);
+            const idxVaPctCump = findColInSpan(vaStart, vaEnd, [h => h.includes('cump')]);
+
+            // Sección SALUD CCSS
+            const salStart = saludSpan ? saludSpan.start : (vaEnd + 1);
+            const salEnd = saludSpan ? saludSpan.end : Math.max(salStart, (totalVsSpan ? totalVsSpan.start - 1 : colHeaders.length - 1));
+            const idxSalMetaSeg = findColInSpan(salStart, salEnd, [h => h === 'meta seg' || h === 'meta seg.']);
+            const idxSalMetaAcum = findColInSpan(salStart, salEnd, [h => h.includes('meta acum')]);
+            const idxSegFa = findColInSpan(salStart, salEnd, [h => h === 'seg. fa' || h === 'seg fa' || h.endsWith(' fa')]);
+            const idxSegEgra = findColInSpan(salStart, salEnd, [h => h.includes('egra')]);
+            const idxSalSegTotal = findColInSpan(salStart, salEnd, [h => h === 'seg total' || h === 'seg. total']);
+            const idxSalPctCump = findColInSpan(salStart, salEnd, [h => h.includes('cump')]);
+
+            // Sección TOTAL VIDA + SALUD
+            const totVsStart = totalVsSpan ? totalVsSpan.start : (salEnd + 1);
+            const totVsEnd = totalVsSpan ? totalVsSpan.end : Math.max(totVsStart, (campSpan ? campSpan.start - 1 : colHeaders.length - 1));
+            const idxTotVsMetaSeg = findColInSpan(totVsStart, totVsEnd, [h => h === 'meta seg' || h === 'meta seg.']);
+            const idxTotVsMetaAcum = findColInSpan(totVsStart, totVsEnd, [h => h.includes('meta acum')]);
+            const idxTotVsSeg = findColInSpan(totVsStart, totVsEnd, [h => h === 'seg.' || h === 'seg' || h.startsWith('seg')]);
+            const idxTotVsPct = findColInSpan(totVsStart, totVsEnd, [h => h.includes('cump')]);
+
+            // Sección CAMPAÑA DICIEMBRE
+            const campStart = campSpan ? campSpan.start : (totVsEnd + 1);
+            const campEnd = campSpan ? campSpan.end : Math.max(campStart, colHeaders.length - 1);
+            const idxKpiCalidad = findColInSpan(campStart, campEnd, [h => h.includes('kpi') || h.includes('calidad')]);
+            const idxNTotal = findColInSpan(campStart, campEnd, [h => h === 'n total' || h === 'ntotal']) !== -1
+                ? findColInSpan(campStart, campEnd, [h => h === 'n total' || h === 'ntotal'])
+                : findColGlobal([h => h === 'n total' || h === 'ntotal']);
+            const idxPctCumpCampana = findColInSpan(campStart, campEnd, [h => h.includes('cump') || h.includes('campana')]) !== -1
+                ? findColInSpan(campStart, campEnd, [h => h.includes('cump') || h.includes('campana')])
+                : findColGlobal([h => h.includes('cump campaña') || h.includes('cump campana')]);
+
+            const safeNum = (row, idx) => (idx !== -1 && row[idx] !== '' && row[idx] !== null && row[idx] !== undefined)
+                ? parseNumberFlexible(row[idx])
+                : 0;
+            const safePct = (row, idx) => (idx !== -1 && row[idx] !== '' && row[idx] !== null && row[idx] !== undefined)
+                ? parsePctCell(row[idx])
+                : null;
 
             function buildRowObj(row, label, isZone) {
                 const rawZonaCell = idxZonaCol !== -1 ? String(row[idxZonaCol] ?? '').trim().toUpperCase() : '';
                 const zona = isZone ? label : resolveZonaForSucursal(label, rawZonaCell);
 
-                const vaMetaAcum = parseNumberFlexible(row[20]);
-                const segVida = parseNumberFlexible(row[21]);
-                const segVidaBonif = parseNumberFlexible(row[22]);
-                const vaSegTotal = parseNumberFlexible(row[23]) || (segVida + segVidaBonif);
-                const vaPctCump = row[24] !== '' && row[24] !== null
-                    ? parsePctCell(row[24])
-                    : (vaMetaAcum > 0 ? (vaSegTotal / vaMetaAcum) * 100 : 0);
+                const segVida = safeNum(row, idxSegVida);
+                const segVidaBonif = safeNum(row, idxSegVidaBonif);
+                const vaMetaTotal = safeNum(row, idxVaMetaSeg);
+                const vaMetaAcum = safeNum(row, idxVaMetaAcum);
+                const vaSegTotal = idxVaSegTotal !== -1 && row[idxVaSegTotal] !== '' ? safeNum(row, idxVaSegTotal) : (segVida + segVidaBonif);
+                const vaPctParsed = safePct(row, idxVaPctCump);
+                const vaPctCump = vaPctParsed !== null
+                    ? vaPctParsed
+                    : (vaMetaAcum > 0 ? (vaSegTotal / vaMetaAcum) * 100 : (vaMetaTotal > 0 ? (vaSegTotal / vaMetaTotal) * 100 : 0));
 
-                // Meta Total de Vida Asistida desde columna "Meta Seg"
-                let vaMetaTotal = 0;
-                if (idxVaMetaTotalCol !== -1 && row[idxVaMetaTotalCol] !== '' && row[idxVaMetaTotalCol] !== null) {
-                    vaMetaTotal = parseNumberFlexible(row[idxVaMetaTotalCol]);
-                } else {
-                    for (let c = 23; c <= 28; c++) {
-                        const h = headerRow[c] || '';
-                        if (h.includes('meta') && !h.includes('acum')) {
-                            vaMetaTotal = parseNumberFlexible(row[c]);
-                            break;
-                        }
-                    }
-                    if (!vaMetaTotal) vaMetaTotal = parseNumberFlexible(row[25]) || vaMetaAcum;
-                }
+                const segFa = safeNum(row, idxSegFa);
+                const segEgra = safeNum(row, idxSegEgra);
+                const saludMetaTotal = safeNum(row, idxSalMetaSeg);
+                const saludMetaAcum = safeNum(row, idxSalMetaAcum);
+                const saludSegTotal = idxSalSegTotal !== -1 && row[idxSalSegTotal] !== '' ? safeNum(row, idxSalSegTotal) : (segFa + segEgra);
+                const salPctParsed = safePct(row, idxSalPctCump);
+                const saludPctCump = salPctParsed !== null
+                    ? salPctParsed
+                    : (saludMetaAcum > 0 ? (saludSegTotal / saludMetaAcum) * 100 : (saludMetaTotal > 0 ? (saludSegTotal / saludMetaTotal) * 100 : 0));
 
-                const saludMetaAcum = parseNumberFlexible(row[30]);
-                const segFa = parseNumberFlexible(row[31]);
-                const segEgra = parseNumberFlexible(row[32]);
-                const saludSegTotal = parseNumberFlexible(row[33]) || (segFa + segEgra);
-                const saludPctCump = row[34] !== '' && row[34] !== null
-                    ? parsePctCell(row[34])
-                    : (saludMetaAcum > 0 ? (saludSegTotal / saludMetaAcum) * 100 : 0);
-
-                // Meta Total de Salud CCSS desde columna "Meta Seg"
-                let saludMetaTotal = 0;
-                if (idxSaludMetaTotalCol !== -1 && row[idxSaludMetaTotalCol] !== '' && row[idxSaludMetaTotalCol] !== null) {
-                    saludMetaTotal = parseNumberFlexible(row[idxSaludMetaTotalCol]);
-                } else {
-                    for (let c = 33; c <= 38; c++) {
-                        const h = headerRow[c] || '';
-                        if (h.includes('meta') && !h.includes('acum')) {
-                            saludMetaTotal = parseNumberFlexible(row[c]);
-                            break;
-                        }
-                    }
-                    if (!saludMetaTotal) saludMetaTotal = parseNumberFlexible(row[35]) || saludMetaAcum;
-                }
-
-                const totalMetaAcum = parseNumberFlexible(row[42]) || (vaMetaAcum + saludMetaAcum);
-                const totalSeg = parseNumberFlexible(row[43]) || (vaSegTotal + saludSegTotal);
-                const pctCumpAcum = row[44] !== '' && row[44] !== null
-                    ? parsePctCell(row[44])
+                const totalMetaAcum = safeNum(row, idxTotVsMetaAcum) || (vaMetaAcum + saludMetaAcum);
+                const totalSeg = idxTotVsSeg !== -1 && row[idxTotVsSeg] !== '' ? safeNum(row, idxTotVsSeg) : (vaSegTotal + saludSegTotal);
+                const totVsPctParsed = safePct(row, idxTotVsPct);
+                const pctCumpAcum = totVsPctParsed !== null
+                    ? totVsPctParsed
                     : (totalMetaAcum > 0 ? (totalSeg / totalMetaAcum) * 100 : 0);
 
-                // N total desde columna "N total" del archivo
-                let nTotalSheet = 0;
-                if (idxNTotalCol !== -1 && row[idxNTotalCol] !== '' && row[idxNTotalCol] !== null) {
-                    nTotalSheet = parseNumberFlexible(row[idxNTotalCol]);
-                } else if (row[43] !== '' && row[43] !== null) {
-                    nTotalSheet = parseNumberFlexible(row[43]);
-                } else {
-                    nTotalSheet = segVida + (segVidaBonif * 1.5) + segFa + (segEgra * 1.5);
-                }
+                const metaTotalSheet = safeNum(row, idxTotVsMetaSeg) || (vaMetaTotal + saludMetaTotal) || totalMetaAcum;
+                const nTotalSheet = idxNTotal !== -1 && row[idxNTotal] !== '' && row[idxNTotal] !== null
+                    ? safeNum(row, idxNTotal)
+                    : totalSeg;
+                const campPctParsed = safePct(row, idxPctCumpCampana);
+                const pctCumpCampanaSheet = campPctParsed !== null
+                    ? campPctParsed
+                    : (metaTotalSheet > 0 ? (nTotalSheet / metaTotalSheet) * 100 : pctCumpAcum);
 
-                // Meta Total desde columna "Meta Total" del archivo
-                let metaTotalSheet = 0;
-                if (idxMetaTotalCol !== -1 && row[idxMetaTotalCol] !== '' && row[idxMetaTotalCol] !== null) {
-                    metaTotalSheet = parseNumberFlexible(row[idxMetaTotalCol]);
-                } else {
-                    for (let c = 39; c < headerRow.length; c++) {
-                        const h = headerRow[c] || '';
-                        if (h.includes('meta') && !h.includes('acum')) {
-                            metaTotalSheet = parseNumberFlexible(row[c]);
-                            break;
-                        }
-                    }
-                    if (!metaTotalSheet) metaTotalSheet = (vaMetaTotal + saludMetaTotal) || totalMetaAcum;
-                }
+                const kpiCalidad = idxKpiCalidad !== -1 ? String(row[idxKpiCalidad] ?? '').trim() : '';
 
                 return {
                     label,
@@ -2148,41 +2195,35 @@
                     totalSeg,
                     nTotalSheet,
                     metaTotalSheet,
+                    pctCumpCampanaSheet,
+                    kpiCalidad,
                     pctCumpAcum
                 };
             }
 
-            for (let r = 9; r <= Math.min(15, matrix.length - 1); r++) {
+            const sucColIndex = idxSucCol !== -1 ? idxSucCol : 4;
+            for (let r = headerRowIdx + 1; r < matrix.length; r++) {
                 const row = matrix[r] || [];
-                const colE = String(row[4] ?? '').trim().toUpperCase();
-                if (!colE) continue;
-                if (colE === 'TOTAL PAIS' || colE === 'TOTAL') {
-                    totalPais = buildRowObj(row, 'TOTAL PAIS', true);
-                } else if (ZONA_ONLY_SET.has(colE)) {
-                    zonaRows.push(buildRowObj(row, colE, true));
-                }
-            }
-
-            const startIdx = GoogleSheetConfig.startRowAsocCredito - 1;
-            for (let r = startIdx; r < matrix.length; r++) {
-                const row = matrix[r] || [];
-                const colE = String(row[idxSucCol !== -1 ? idxSucCol : 4] ?? '').trim();
-                const colD = String(row[3] ?? '').trim();
-                const rawName = colE || colD;
+                const rawName = String(row[sucColIndex] ?? '').trim();
                 if (!rawName) continue;
 
                 const upperName = rawName.replace(/\s+/g, ' ').trim().toUpperCase();
                 if (
                     upperName === 'SUCURSAL' ||
                     upperName === 'ZONA' ||
-                    ZONA_AND_TOTAL_SET.has(upperName) ||
                     upperName.startsWith('TOTAL') ||
                     /^\d{1,2}\/\d{1,2}\/\d{2,4}$/.test(upperName)
                 ) {
                     continue;
                 }
 
-                sucRows.push(buildRowObj(row, upperName, false));
+                if (upperName === 'TOTAL PAIS' || upperName === 'TOTAL') {
+                    totalPais = buildRowObj(row, 'TOTAL PAIS', true);
+                } else if (ZONA_ONLY_SET.has(upperName) && !NORMALIZED_SUCURSAL_TO_ZONA.has(normalizeText(upperName))) {
+                    zonaRows.push(buildRowObj(row, upperName, true));
+                } else {
+                    sucRows.push(buildRowObj(row, upperName, false));
+                }
             }
 
             return { zonaRows, totalPais, sucRows };
@@ -3518,201 +3559,176 @@
             const totFa = list.reduce((s, v) => s + v.segSaludFa, 0);
             const totBonif = list.reduce((s, v) => s + v.segVidaBonif, 0);
             const totEgra = list.reduce((s, v) => s + v.segEgra, 0);
-
             const totSegDesg = list.reduce((s, v) => s + v.segDesg, 0);
             const totTrxDesg = list.reduce((s, v) => s + v.trxDesg, 0);
-            const cruceDesgTr = totTrxDesg > 0 ? (totSegDesg / totTrxDesg) * 100 : 0;
-            const totCumpDesg = META_CRUCE_DESG > 0 ? (cruceDesgTr / META_CRUCE_DESG) * 100 : 0;
-
             const totSegCes = list.reduce((s, v) => s + v.segCes, 0);
             const totTrxCes = list.reduce((s, v) => s + v.trxCes, 0);
-            const cruceCesTr = totTrxCes > 0 ? (totSegCes / totTrxCes) * 100 : 0;
-            const totCumpCes = META_CRUCE_CES > 0 ? (cruceCesTr / META_CRUCE_CES) * 100 : 0;
 
-            const totSegAvSav = list.reduce((s, v) => s + v.totalSegAvSav, 0);
-            const totTrxOfertaAv = list.reduce((s, v) => s + v.trxOfertaAv, 0);
-            const totTrxOfertaSav = list.reduce((s, v) => s + v.trxOfertaSav, 0);
-            const cruceAvSavTotal = computeCruceAvSavPct(totSegAvSav, totTrxOfertaAv, totTrxOfertaSav);
+            const cruceDesgPct = totTrxDesg > 0 ? (totSegDesg / totTrxDesg) * 100 : 0;
+            const cruceCesPct = totTrxCes > 0 ? (totSegCes / totTrxCes) * 100 : 0;
 
             document.getElementById('ej-hdr-vida').textContent = formatInt(totVida);
             document.getElementById('ej-hdr-fa').textContent = formatInt(totFa);
             document.getElementById('ej-hdr-bonif').textContent = formatInt(totBonif);
             document.getElementById('ej-hdr-egra').textContent = formatInt(totEgra);
-            document.getElementById('ej-hdr-desg-tr').textContent = formatPct(cruceDesgTr);
-            document.getElementById('ej-hdr-ces-tr').textContent = formatPct(cruceCesTr);
-
-            const ejLecturaContainer = document.getElementById('ej-lectura-ejecutiva-content');
-            const ejTargetBadge = document.getElementById('ej-lectura-target-badge');
-            const avSavLecturaContainer = document.getElementById('ej-lectura-avsav-content');
-            const avSavTargetBadge = document.getElementById('ej-avsav-target-badge');
+            document.getElementById('ej-hdr-desg-tr').textContent = formatPct(cruceDesgPct);
+            document.getElementById('ej-hdr-ces-tr').textContent = formatPct(cruceCesPct);
 
             if (list.length === 0) {
                 ['ej-kpi1', 'ej-kpi2', 'ej-kpi3', 'ej-kpi4'].forEach(p => {
                     document.getElementById(`${p}-nombre`).textContent = 'Aun sin venta';
                     document.getElementById(`${p}-sucursal`).textContent = 'Sucursal: -';
-                    document.getElementById(`${p}-detail`).textContent = '0 | Part: 0.0%';
+                    document.getElementById(`${p}-detail`).textContent = 'Cant: 0 | Part: 0.0%';
                 });
-                document.getElementById('ej-kpi5-nombre').textContent = 'Aun sin venta';
-                document.getElementById('ej-kpi5-sucursal').textContent = 'Sucursal: -';
-                document.getElementById('ej-kpi5-detail').textContent = 'Cruce Seg. Ces.: 0.0% | Cump (Meta 45%): 0.0%';
+            } else {
+                const k1 = [...list].sort((a, b) => b.segVida - a.segVida)[0];
+                const k1Part = totVida > 0 ? (k1.segVida / totVida) * 100 : 0;
+                document.getElementById('ej-kpi1-nombre').textContent = k1.segVida === 0 ? 'Aun sin venta' : k1.nombre;
+                document.getElementById('ej-kpi1-sucursal').textContent = `Sucursal: ${k1.sucursal}`;
+                document.getElementById('ej-kpi1-detail').textContent = `Seg. Vida: ${formatInt(k1.segVida)} | Part: ${formatPct(k1Part)}`;
 
-                document.getElementById('ej-kpi6-nombre').textContent = 'Aun sin venta';
-                document.getElementById('ej-kpi6-sucursal').textContent = 'Sucursal: -';
-                document.getElementById('ej-kpi6-detail').textContent = 'Cruce Seg. Desg.: 0.0% | Cump (Meta 70%): 0.0%';
+                const k2 = [...list].sort((a, b) => b.segSaludFa - a.segSaludFa)[0];
+                const k2Part = totFa > 0 ? (k2.segSaludFa / totFa) * 100 : 0;
+                document.getElementById('ej-kpi2-nombre').textContent = k2.segSaludFa === 0 ? 'Aun sin venta' : k2.nombre;
+                document.getElementById('ej-kpi2-sucursal').textContent = `Sucursal: ${k2.sucursal}`;
+                document.getElementById('ej-kpi2-detail').textContent = `Salud FA: ${formatInt(k2.segSaludFa)} | Part: ${formatPct(k2Part)}`;
 
-                document.getElementById('ej-kpi7-nombre').textContent = 'Aun sin venta';
-                document.getElementById('ej-kpi7-sucursal').textContent = 'Sucursal: -';
-                document.getElementById('ej-kpi7-detail').textContent = '% Cruce AV/SAV: 0.0% | Seg: 0 / Trx: 0';
+                const k3 = [...list].sort((a, b) => b.segVidaBonif - a.segVidaBonif)[0];
+                const k3Part = totBonif > 0 ? (k3.segVidaBonif / totBonif) * 100 : 0;
+                document.getElementById('ej-kpi3-nombre').textContent = k3.segVidaBonif === 0 ? 'Aun sin venta' : k3.nombre;
+                document.getElementById('ej-kpi3-sucursal').textContent = `Sucursal: ${k3.sucursal}`;
+                document.getElementById('ej-kpi3-detail').textContent = `Bonificación: ${formatInt(k3.segVidaBonif)} | Part: ${formatPct(k3Part)}`;
 
-                document.getElementById('ej-table-tbody').innerHTML = `<tr><td colspan="11" class="py-8 text-center text-slate-400">No hay registros de ejecutivos para los filtros seleccionados.</td></tr>`;
-                document.getElementById('ej-table-tfoot').innerHTML = '';
-
-                if (ejTargetBadge) ejTargetBadge.textContent = 'Sin datos';
-                if (ejLecturaContainer) {
-                    ejLecturaContainer.innerHTML = `<p class="text-slate-400">No hay ejecutivos disponibles para generar el mensaje ejecutivo.</p>`;
-                }
-                if (avSavTargetBadge) avSavTargetBadge.textContent = 'Sin datos';
-                if (avSavLecturaContainer) {
-                    avSavLecturaContainer.innerHTML = `<p class="text-slate-400">No hay ejecutivos disponibles para generar la lectura ejecutiva de AV+SAV.</p>`;
-                }
-                return;
+                const k4 = [...list].sort((a, b) => b.segEgra - a.segEgra)[0];
+                const k4Part = totEgra > 0 ? (k4.segEgra / totEgra) * 100 : 0;
+                document.getElementById('ej-kpi4-nombre').textContent = k4.segEgra === 0 ? 'Aun sin venta' : k4.nombre;
+                document.getElementById('ej-kpi4-sucursal').textContent = `Sucursal: ${k4.sucursal}`;
+                document.getElementById('ej-kpi4-detail').textContent = `Seg. EGRA: ${formatInt(k4.segEgra)} | Part: ${formatPct(k4Part)}`;
             }
 
-            const k1 = [...list].sort((a, b) => b.segVida - a.segVida)[0];
-            const k1Pct = totVida > 0 ? (k1.segVida / totVida) * 100 : 0;
-            document.getElementById('ej-kpi1-nombre').textContent = k1.segVida === 0 ? 'Aun sin venta' : k1.nombre;
-            document.getElementById('ej-kpi1-sucursal').textContent = `Sucursal: ${k1.sucursal}`;
-            document.getElementById('ej-kpi1-detail').textContent = `Seg. Vida: ${formatInt(k1.segVida)} | Part: ${formatPct(k1Pct)}`;
+            if (list.length === 0) {
+                ['ej-kpi5', 'ej-kpi6', 'ej-kpi7'].forEach(p => {
+                    document.getElementById(`${p}-nombre`).textContent = 'Aun sin venta';
+                    document.getElementById(`${p}-sucursal`).textContent = 'Sucursal: -';
+                    document.getElementById(`${p}-detail`).textContent = 'Cruce: 0.0% | Cump: 0.0%';
+                });
+            } else {
+                const k5 = [...list].sort((a, b) => (b.cruceSegCes - a.cruceSegCes) || (b.segCes - a.segCes))[0];
+                document.getElementById('ej-kpi5-nombre').textContent = (k5.cruceSegCes === 0 && k5.segCes === 0) ? 'Aun sin venta' : k5.nombre;
+                document.getElementById('ej-kpi5-sucursal').textContent = `Sucursal: ${k5.sucursal}`;
+                document.getElementById('ej-kpi5-detail').textContent = `Cruce Seg. Ces.: ${formatPct(k5.cruceSegCes)} | Cump (Meta 45%): ${formatPct(k5.cumpSegCes)}`;
 
-            const k2 = [...list].sort((a, b) => b.segSaludFa - a.segSaludFa)[0];
-            const k2Pct = totFa > 0 ? (k2.segSaludFa / totFa) * 100 : 0;
-            document.getElementById('ej-kpi2-nombre').textContent = k2.segSaludFa === 0 ? 'Aun sin venta' : k2.nombre;
-            document.getElementById('ej-kpi2-sucursal').textContent = `Sucursal: ${k2.sucursal}`;
-            document.getElementById('ej-kpi2-detail').textContent = `Salud FA: ${formatInt(k2.segSaludFa)} | Part: ${formatPct(k2Pct)}`;
+                const k6 = [...list].sort((a, b) => (b.cruceSegDesg - a.cruceSegDesg) || (b.segDesg - a.segDesg))[0];
+                document.getElementById('ej-kpi6-nombre').textContent = (k6.cruceSegDesg === 0 && k6.segDesg === 0) ? 'Aun sin venta' : k6.nombre;
+                document.getElementById('ej-kpi6-sucursal').textContent = `Sucursal: ${k6.sucursal}`;
+                document.getElementById('ej-kpi6-detail').textContent = `Cruce Seg. Desg.: ${formatPct(k6.cruceSegDesg)} | Cump (Meta 70%): ${formatPct(k6.cumpSegDesg)}`;
 
-            const k3 = [...list].sort((a, b) => b.segVidaBonif - a.segVidaBonif)[0];
-            const k3Pct = totBonif > 0 ? (k3.segVidaBonif / totBonif) * 100 : 0;
-            document.getElementById('ej-kpi3-nombre').textContent = k3.segVidaBonif === 0 ? 'Aun sin venta' : k3.nombre;
-            document.getElementById('ej-kpi3-sucursal').textContent = `Sucursal: ${k3.sucursal}`;
-            document.getElementById('ej-kpi3-detail').textContent = `Bonificación: ${formatInt(k3.segVidaBonif)} | Part: ${formatPct(k3Pct)}`;
+                const k7 = [...list].sort((a, b) => (b.cruceAvSav - a.cruceAvSav) || (b.totalSegAvSav - a.totalSegAvSav))[0];
+                document.getElementById('ej-kpi7-nombre').textContent = (k7.cruceAvSav === 0 && k7.totalSegAvSav === 0) ? 'Aun sin venta' : k7.nombre;
+                document.getElementById('ej-kpi7-sucursal').textContent = `Sucursal: ${k7.sucursal}`;
+                document.getElementById('ej-kpi7-detail').textContent = `% Cruce AV/SAV: ${formatPct(k7.cruceAvSav)} | Seg: ${formatInt(k7.totalSegAvSav)} / Trx: ${formatInt(k7.trxOfertaAvSav)}`;
+            }
 
-            const k4 = [...list].sort((a, b) => b.segEgra - a.segEgra)[0];
-            const k4Pct = totEgra > 0 ? (k4.segEgra / totEgra) * 100 : 0;
-            document.getElementById('ej-kpi4-nombre').textContent = k4.segEgra === 0 ? 'Aun sin venta' : k4.nombre;
-            document.getElementById('ej-kpi4-sucursal').textContent = `Sucursal: ${k4.sucursal}`;
-            document.getElementById('ej-kpi4-detail').textContent = `Seg. EGRA: ${formatInt(k4.segEgra)} | Part: ${formatPct(k4Pct)}`;
+            if (list.length === 0) {
+                document.getElementById('ej-table-tbody').innerHTML = `<tr><td colspan="11" class="py-8 text-center text-slate-400">No hay ejecutivos para los filtros seleccionados.</td></tr>`;
+                document.getElementById('ej-table-tfoot').innerHTML = '';
+            } else {
+                document.getElementById('ej-table-tbody').innerHTML = list.map(v => {
+                    const isSelected = AppState.selectedEjecKey === v.key;
+                    const rowClass = isSelected
+                        ? 'bg-blue-100/95 dark:bg-blue-900/60 ring-2 ring-inset ring-blue-600 cursor-pointer transition-colors'
+                        : 'hover:bg-blue-50/40 dark:hover:bg-slate-800/70 cursor-pointer transition-colors';
+                    return `
+                        <tr data-ej-key="${v.key.replace(/"/g, '&quot;')}" class="ej-data-row ${rowClass}">
+                            <td class="py-3 px-2.5 text-center font-bold text-slate-900 dark:text-white">${v.nombre}${isSelected ? ' ✓' : ''}</td>
+                            <td class="py-3 px-2.5 text-center font-semibold text-slate-600 dark:text-slate-300">${v.sucursal}</td>
+                            <td class="py-3 px-2.5 text-center font-bold text-slate-800 dark:text-slate-100 tabular-nums">${formatInt(v.segVida)}</td>
+                            <td class="py-3 px-2.5 text-center font-bold text-slate-800 dark:text-slate-100 tabular-nums">${formatInt(v.segSaludFa)}</td>
+                            <td class="py-3 px-2.5 text-center font-bold text-slate-800 dark:text-slate-100 tabular-nums">${formatInt(v.segVidaBonif)}</td>
+                            <td class="py-3 px-2.5 text-center font-bold text-slate-800 dark:text-slate-100 tabular-nums">${formatInt(v.segEgra)}</td>
+                            <td class="py-3 px-2.5 text-center font-bold text-sky-700 dark:text-sky-400 tabular-nums">${formatPct(v.cruceSegDesg)}</td>
+                            <td class="py-3 px-2.5 text-center font-bold text-cyan-700 dark:text-cyan-400 tabular-nums">${formatPct(v.cumpSegDesg)}</td>
+                            <td class="py-3 px-2.5 text-center font-bold text-amber-700 dark:text-amber-400 tabular-nums">${formatPct(v.cruceSegCes)}</td>
+                            <td class="py-3 px-2.5 text-center font-bold text-orange-700 dark:text-orange-400 tabular-nums">${formatPct(v.cumpSegCes)}</td>
+                            <td class="py-3 px-2.5 text-center font-extrabold text-teal-700 dark:text-teal-400 tabular-nums">${formatPct(v.cruceAvSav)}</td>
+                        </tr>
+                    `;
+                }).join('');
 
-            const cesCandidates = list.filter(v => v.trxCes > 0);
-            const k5 = (cesCandidates.length ? cesCandidates : list)
-                .slice()
-                .sort((a, b) => (b.cruceSegCes - a.cruceSegCes) || (b.segCes - a.segCes))[0];
-            document.getElementById('ej-kpi5-nombre').textContent = (k5.cruceSegCes === 0 && k5.segCes === 0) ? 'Aun sin venta' : k5.nombre;
-            document.getElementById('ej-kpi5-sucursal').textContent = `Sucursal: ${k5.sucursal}`;
-            document.getElementById('ej-kpi5-detail').textContent = `Cruce Seg. Ces.: ${formatPct(k5.cruceSegCes)} | Cump (Meta 45%): ${formatPct(k5.cumpSegCes)}`;
+                const totSegAvSav = list.reduce((s, v) => s + v.totalSegAvSav, 0);
+                const totTrxAvSav = list.reduce((s, v) => s + v.trxOfertaAvSav, 0);
+                const totCruceAvSav = totTrxAvSav > 0 ? (totSegAvSav / totTrxAvSav) * 100 : 0;
 
-            const desgCandidates = list.filter(v => v.trxDesg > 0);
-            const k6 = (desgCandidates.length ? desgCandidates : list)
-                .slice()
-                .sort((a, b) => (b.cruceSegDesg - a.cruceSegDesg) || (b.segDesg - a.segDesg))[0];
-            document.getElementById('ej-kpi6-nombre').textContent = (k6.cruceSegDesg === 0 && k6.segDesg === 0) ? 'Aun sin venta' : k6.nombre;
-            document.getElementById('ej-kpi6-sucursal').textContent = `Sucursal: ${k6.sucursal}`;
-            document.getElementById('ej-kpi6-detail').textContent = `Cruce Seg. Desg.: ${formatPct(k6.cruceSegDesg)} | Cump (Meta 70%): ${formatPct(k6.cumpSegDesg)}`;
+                const totCumpDesg = META_CRUCE_DESG > 0 ? (cruceDesgPct / META_CRUCE_DESG) * 100 : 0;
+                const totCumpCes = META_CRUCE_CES > 0 ? (cruceCesPct / META_CRUCE_CES) * 100 : 0;
 
-            const avSavCandidates = list.filter(v => v.trxOfertaAvSav > 0);
-            const k7 = (avSavCandidates.length ? avSavCandidates : list)
-                .slice()
-                .sort((a, b) => (b.cruceAvSav - a.cruceAvSav) || (b.totalSegAvSav - a.totalSegAvSav))[0];
-            document.getElementById('ej-kpi7-nombre').textContent = (k7.cruceAvSav === 0 && k7.totalSegAvSav === 0) ? 'Aun sin venta' : k7.nombre;
-            document.getElementById('ej-kpi7-sucursal').textContent = `Sucursal: ${k7.sucursal}`;
-            document.getElementById('ej-kpi7-detail').textContent = `% Cruce AV/SAV: ${formatPct(k7.cruceAvSav)} | Seg: ${formatInt(k7.totalSegAvSav)} / Trx: ${formatInt(k7.trxOfertaAvSav)}`;
-
-            document.getElementById('ej-table-tbody').innerHTML = list.map(v => {
-                const isSelected = AppState.selectedEjecKey === v.key;
-                const rowClass = isSelected
-                    ? 'bg-blue-100/90 dark:bg-blue-900/50 ring-2 ring-inset ring-blue-600 cursor-pointer transition-colors'
-                    : 'hover:bg-blue-50/40 dark:hover:bg-slate-800/70 cursor-pointer transition-colors';
-                return `
-                    <tr data-ejec-key="${v.key.replace(/"/g, '&quot;')}" class="ej-row ${rowClass}">
-                        <td class="py-2.5 px-2.5 text-center font-bold text-slate-900 dark:text-white">${v.nombre}${isSelected ? ' ✓' : ''}</td>
-                        <td class="py-2.5 px-2.5 text-center font-semibold text-slate-600 dark:text-slate-300">${v.sucursal}</td>
-                        <td class="py-2.5 px-2.5 text-center font-bold text-slate-800 dark:text-slate-100 tabular-nums">${formatInt(v.segVida)}</td>
-                        <td class="py-2.5 px-2.5 text-center font-bold text-slate-800 dark:text-slate-100 tabular-nums">${formatInt(v.segSaludFa)}</td>
-                        <td class="py-2.5 px-2.5 text-center font-bold text-slate-800 dark:text-slate-100 tabular-nums">${formatInt(v.segVidaBonif)}</td>
-                        <td class="py-2.5 px-2.5 text-center font-bold text-slate-800 dark:text-slate-100 tabular-nums">${formatInt(v.segEgra)}</td>
-                        <td class="py-2.5 px-2.5 text-center font-bold text-sky-700 dark:text-sky-400 tabular-nums">${formatPct(v.cruceSegDesg)}</td>
-                        <td class="py-2.5 px-2.5 text-center font-extrabold text-sky-800 dark:text-sky-300 tabular-nums">${formatPct(v.cumpSegDesg)}</td>
-                        <td class="py-2.5 px-2.5 text-center font-bold text-amber-700 dark:text-amber-400 tabular-nums">${formatPct(v.cruceSegCes)}</td>
-                        <td class="py-2.5 px-2.5 text-center font-extrabold text-amber-800 dark:text-amber-300 tabular-nums">${formatPct(v.cumpSegCes)}</td>
-                        <td class="py-2.5 px-2.5 text-center font-extrabold text-teal-700 dark:text-teal-300 tabular-nums">${formatPct(v.cruceAvSav)}</td>
+                document.getElementById('ej-table-tfoot').innerHTML = `
+                    <tr>
+                        <td class="py-3.5 px-2.5 text-center uppercase">TOTAL (${list.length})</td>
+                        <td class="py-3.5 px-2.5 text-center text-slate-400">-</td>
+                        <td class="py-3.5 px-2.5 text-center tabular-nums">${formatInt(totVida)}</td>
+                        <td class="py-3.5 px-2.5 text-center tabular-nums">${formatInt(totFa)}</td>
+                        <td class="py-3.5 px-2.5 text-center tabular-nums">${formatInt(totBonif)}</td>
+                        <td class="py-3.5 px-2.5 text-center tabular-nums">${formatInt(totEgra)}</td>
+                        <td class="py-3.5 px-2.5 text-center tabular-nums">${formatPct(cruceDesgPct)}</td>
+                        <td class="py-3.5 px-2.5 text-center tabular-nums">${formatPct(totCumpDesg)}</td>
+                        <td class="py-3.5 px-2.5 text-center tabular-nums">${formatPct(cruceCesPct)}</td>
+                        <td class="py-3.5 px-2.5 text-center tabular-nums">${formatPct(totCumpCes)}</td>
+                        <td class="py-3.5 px-2.5 text-center tabular-nums">${formatPct(totCruceAvSav)}</td>
                     </tr>
                 `;
-            }).join('');
 
-            document.getElementById('ej-table-tfoot').innerHTML = `
-                <tr>
-                    <td class="py-3 px-2.5 text-center uppercase">TOTAL (${list.length})</td>
-                    <td class="py-3 px-2.5 text-center text-slate-400">-</td>
-                    <td class="py-3 px-2.5 text-center tabular-nums">${formatInt(totVida)}</td>
-                    <td class="py-3 px-2.5 text-center tabular-nums">${formatInt(totFa)}</td>
-                    <td class="py-3 px-2.5 text-center tabular-nums">${formatInt(totBonif)}</td>
-                    <td class="py-3 px-2.5 text-center tabular-nums">${formatInt(totEgra)}</td>
-                    <td class="py-3 px-2.5 text-center tabular-nums">${formatPct(cruceDesgTr)}</td>
-                    <td class="py-3 px-2.5 text-center tabular-nums">${formatPct(totCumpDesg)}</td>
-                    <td class="py-3 px-2.5 text-center tabular-nums">${formatPct(cruceCesTr)}</td>
-                    <td class="py-3 px-2.5 text-center tabular-nums">${formatPct(totCumpCes)}</td>
-                    <td class="py-3 px-2.5 text-center tabular-nums">${formatPct(cruceAvSavTotal)}</td>
-                </tr>
-            `;
-
-            document.querySelectorAll('.ej-row').forEach(tr => {
-                tr.addEventListener('click', () => {
-                    const clickedKey = tr.dataset.ejecKey;
-                    AppState.selectedEjecKey = (AppState.selectedEjecKey === clickedKey) ? null : clickedKey;
-                    renderEjecutivosTab();
+                document.querySelectorAll('.ej-data-row').forEach(tr => {
+                    tr.addEventListener('click', () => {
+                        const clickedKey = tr.dataset.ejKey;
+                        AppState.selectedEjecKey = (AppState.selectedEjecKey === clickedKey) ? null : clickedKey;
+                        renderEjecutivosTab();
+                    });
                 });
-            });
-
-            if (ejLecturaContainer && ejTargetBadge) {
-                if (AppState.selectedEjecKey) {
-                    const selectedEj = list.find(v => v.key === AppState.selectedEjecKey);
-                    ejTargetBadge.textContent = `Ejecutivo Seleccionado: ${formatNombreTitleCase(selectedEj.nombre)}`;
-                    ejLecturaContainer.innerHTML = buildLecturaEjecutivaForEjecutivo(selectedEj);
-                } else {
-                    const pendingEjec = list
-                        .filter(v => (v.trxCes > 0 && v.cumpSegCes < 100) || (v.trxDesg > 0 && v.cumpSegDesg < 100))
-                        .sort((a, b) => (b.faltantesCes + b.faltantesDesg) - (a.faltantesCes + a.faltantesDesg));
-
-                    if (pendingEjec.length === 0) {
-                        ejTargetBadge.textContent = `Todos cumplen al 100% (${list.length} ejecutivos)`;
-                        ejLecturaContainer.innerHTML = `<div class="p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200">
-                            Todos los ejecutivos filtrados cumplen al <strong>100% o más</strong> tanto en <strong>Cruce Seg. Cesantía (45%)</strong> como en <strong>Cruce Seg. Desgravamen (70%)</strong>.
-                        </div>`;
-                    } else {
-                        ejTargetBadge.textContent = `Ejecutivos bajo 100% (${pendingEjec.length} de ${list.length})`;
-                        ejLecturaContainer.innerHTML = pendingEjec.map(v => buildLecturaEjecutivaForEjecutivo(v)).join('');
-                    }
-                }
             }
 
-            if (avSavLecturaContainer && avSavTargetBadge) {
-                if (AppState.selectedEjecKey) {
-                    const selectedEj = list.find(v => v.key === AppState.selectedEjecKey);
-                    avSavTargetBadge.textContent = `Ejecutivo Seleccionado: ${formatNombreTitleCase(selectedEj.nombre)} (Meta 65%)`;
-                    avSavLecturaContainer.innerHTML = buildLecturaEjecutivaAvSav(selectedEj);
-                } else {
-                    const pendingAvSav = list
-                        .filter(v => v.trxOfertaAvSav > 0 && v.cruceAvSav < META_CRUCE_AVSAV)
-                        .sort((a, b) => a.cruceAvSav - b.cruceAvSav);
+            const ejLecturaContainer = document.getElementById('ej-lectura-ejecutiva-content');
+            const ejTargetBadge = document.getElementById('ej-lectura-target-badge');
+            const avSavContainer = document.getElementById('ej-lectura-avsav-content');
+            const avSavBadge = document.getElementById('ej-avsav-target-badge');
 
-                    if (pendingAvSav.length === 0) {
-                        avSavTargetBadge.textContent = `Meta 65% alcanzada (${list.length} ejecutivos)`;
-                        avSavLecturaContainer.innerHTML = `<div class="p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200">
-                            Todos los ejecutivos filtrados con oferta AV+SAV alcanzan o superan el <strong>65%</strong> de <strong>% Cruce AV/SAV</strong>.
-                        </div>`;
-                    } else {
-                        avSavTargetBadge.textContent = `Ejecutivos bajo 65% AV+SAV (${pendingAvSav.length} de ${list.length})`;
-                        avSavLecturaContainer.innerHTML = pendingAvSav.map(v => buildLecturaEjecutivaAvSav(v)).join('');
-                    }
+            if (list.length === 0) {
+                ejTargetBadge.textContent = 'Sin datos';
+                ejLecturaContainer.innerHTML = `<p class="text-slate-400">No hay ejecutivos disponibles para generar la lectura ejecutiva.</p>`;
+                if (avSavBadge && avSavContainer) {
+                    avSavBadge.textContent = 'Sin datos';
+                    avSavContainer.innerHTML = `<p class="text-slate-400">No hay ejecutivos disponibles para generar la lectura de AV+SAV.</p>`;
+                }
+            } else if (AppState.selectedEjecKey) {
+                const selectedObj = list.find(v => v.key === AppState.selectedEjecKey);
+                ejTargetBadge.textContent = `Ejecutivo Seleccionado: ${selectedObj.nombre}`;
+                ejLecturaContainer.innerHTML = buildLecturaEjecutivaForEjecutivo(selectedObj);
+                if (avSavBadge && avSavContainer) {
+                    avSavBadge.textContent = `Meta 65% • ${selectedObj.nombre}`;
+                    avSavContainer.innerHTML = buildLecturaEjecutivaAvSav(selectedObj);
+                }
+            } else if (ejSet.size > 0) {
+                ejTargetBadge.textContent = `Ejecutivos Filtrados (${list.length})`;
+                ejLecturaContainer.innerHTML = list.map(v => buildLecturaEjecutivaForEjecutivo(v)).join('');
+                if (avSavBadge && avSavContainer) {
+                    avSavBadge.textContent = `Meta 65% • ${list.length} ejecutivos`;
+                    avSavContainer.innerHTML = list.map(v => buildLecturaEjecutivaAvSav(v)).join('');
+                }
+            } else {
+                ejTargetBadge.textContent = sucursal !== 'ALL' ? `Sucursal ${sucursal} (${list.length} ejecutivos)` : `Vista General (${list.length} ejecutivos)`;
+                const underTarget = list.filter(v => v.faltantesCes > 0 || v.faltantesDesg > 0);
+                const listToRender = underTarget.length > 0 ? underTarget : list;
+                ejLecturaContainer.innerHTML = listToRender.map(v => buildLecturaEjecutivaForEjecutivo(v)).join('');
+
+                if (avSavBadge && avSavContainer) {
+                    const underAvSav = [...list]
+                        .filter(v => v.faltantesAvSav > 0)
+                        .sort((a, b) => a.faltantesAvSav - b.faltantesAvSav);
+                    const avSavList = underAvSav.length > 0 ? underAvSav : list;
+                    avSavBadge.textContent = sucursal !== 'ALL'
+                        ? `Meta 65% • ${sucursal} (${avSavList.length})`
+                        : `Meta 65% • ${avSavList.length} ejecutivos`;
+                    avSavContainer.innerHTML = avSavList.map(v => buildLecturaEjecutivaAvSav(v)).join('');
                 }
             }
         }
@@ -3720,485 +3736,406 @@
         /* =========================================================================
            4. RENDER PESTAÑA "Crea tu mix Vida/Salud"
            ========================================================================= */
-        function buildMixSucursalRows() {
-            const sucMap = new Map();
+        function getMixSucursalBaseList() {
+            const map = new Map();
 
             for (const s of AppState.vsSucRows) {
-                const normKey = normalizeText(s.sucursal);
-                const vaMetaTotal = s.vaMetaTotal || s.vaMetaAcum || 0;
-                const saludMetaTotal = s.saludMetaTotal || s.saludMetaAcum || 0;
-                const totalMeta = s.metaTotalSheet || (vaMetaTotal + saludMetaTotal);
-                const nTotalArchivo = (s.nTotalSheet !== undefined && s.nTotalSheet !== null && s.nTotalSheet > 0)
-                    ? s.nTotalSheet
-                    : (s.segVida + (s.segVidaBonif * 1.5) + s.segFa + (s.segEgra * 1.5));
+                const key = s.sucursal;
+                const segVida = Number(s.segVida) || 0;
+                const segBonif = Number(s.segVidaBonif) || 0;
+                const segFa = Number(s.segFa) || 0;
+                const segEgra = Number(s.segEgra) || 0;
+                const vaMeta = Number(s.vaMetaTotal) || Number(s.vaMetaAcum) || 0;
+                const saludMeta = Number(s.saludMetaTotal) || Number(s.saludMetaAcum) || 0;
+                const metaTotal = Number(s.metaTotalSheet) || (vaMeta + saludMeta) || Number(s.totalMetaAcum) || 0;
+                const nTotal = Number(s.nTotalSheet) || Number(s.totalSeg) || (segVida + segBonif + segFa + segEgra);
 
-                sucMap.set(normKey, {
-                    sucursal: s.sucursal,
-                    zona: s.zona,
-                    segVida: s.segVida,
-                    segVidaBonif: s.segVidaBonif,
-                    vaMetaTotal,
-                    segFa: s.segFa,
-                    segEgra: s.segEgra,
-                    saludMetaTotal,
-                    nTotalArchivo,
-                    totalMeta,
-                    hasAsocData: true
+                map.set(key, {
+                    sucursal: key,
+                    zona: s.zona || resolveZonaForSucursal(key),
+                    segVida,
+                    segBonif,
+                    vaMeta,
+                    vaPctCumpSheet: Number(s.vaPctCump) || 0,
+                    segFa,
+                    segEgra,
+                    saludMeta,
+                    saludPctCumpSheet: Number(s.saludPctCump) || 0,
+                    nTotal,
+                    metaTotal,
+                    pctCumpCampanaSheet: Number(s.pctCumpCampanaSheet) || 0
                 });
             }
 
-            if (AppState.ejecRows.length > 0) {
-                const execBySuc = new Map();
+            if (map.size === 0 && AppState.ejecRows.length > 0) {
                 for (const r of AppState.ejecRows) {
-                    const normKey = normalizeText(r.sucursal);
-                    if (!execBySuc.has(normKey)) {
-                        execBySuc.set(normKey, {
-                            sucursal: r.sucursal,
-                            zona: r.zona,
+                    const key = r.sucursal;
+                    if (!map.has(key)) {
+                        map.set(key, {
+                            sucursal: key,
+                            zona: r.zona || resolveZonaForSucursal(key),
                             segVida: 0,
-                            segVidaBonif: 0,
+                            segBonif: 0,
+                            vaMeta: 0,
+                            vaPctCumpSheet: 0,
                             segFa: 0,
-                            segEgra: 0
+                            segEgra: 0,
+                            saludMeta: 0,
+                            saludPctCumpSheet: 0,
+                            nTotal: 0,
+                            metaTotal: 0,
+                            pctCumpCampanaSheet: 0
                         });
                     }
-                    const agg = execBySuc.get(normKey);
-                    agg.segVida += r.segVida;
-                    agg.segVidaBonif += r.segVidaBonif;
-                    agg.segFa += r.segSaludFa;
-                    agg.segEgra += r.segEgra;
-                }
-
-                for (const [normKey, ex] of execBySuc.entries()) {
-                    if (!sucMap.has(normKey)) {
-                        const nTotalCalc = ex.segVida + (ex.segVidaBonif * 1.5) + ex.segFa + (ex.segEgra * 1.5);
-                        sucMap.set(normKey, {
-                            sucursal: ex.sucursal,
-                            zona: ex.zona,
-                            segVida: ex.segVida,
-                            segVidaBonif: ex.segVidaBonif,
-                            vaMetaTotal: 0,
-                            segFa: ex.segFa,
-                            segEgra: ex.segEgra,
-                            saludMetaTotal: 0,
-                            nTotalArchivo: nTotalCalc,
-                            totalMeta: 0,
-                            hasAsocData: false
-                        });
-                    } else {
-                        const existing = sucMap.get(normKey);
-                        if (existing.segVida === 0 && existing.segVidaBonif === 0 && existing.segFa === 0 && existing.segEgra === 0) {
-                            existing.segVida = ex.segVida;
-                            existing.segVidaBonif = ex.segVidaBonif;
-                            existing.segFa = ex.segFa;
-                            existing.segEgra = ex.segEgra;
-                            if (existing.nTotalArchivo === 0) {
-                                existing.nTotalArchivo = ex.segVida + (ex.segVidaBonif * 1.5) + ex.segFa + (ex.segEgra * 1.5);
-                            }
-                        }
-                    }
+                    const item = map.get(key);
+                    item.segVida += (Number(r.segVida) || 0);
+                    item.segBonif += (Number(r.segVidaBonif) || 0);
+                    item.segFa += (Number(r.segSaludFa) || 0);
+                    item.segEgra += (Number(r.segEgra) || 0);
+                    item.nTotal = item.segVida + item.segBonif + item.segFa + item.segEgra;
                 }
             }
 
-            return Array.from(sucMap.values()).map(item => {
-                // Multiplicadores x1.5 para Seg. Vida Bonificacin y Seg. EGRA
-                const vaTotalPond = item.segVida + (item.segVidaBonif * 1.5);
-                const vaPctCump = item.vaMetaTotal > 0 ? (vaTotalPond / item.vaMetaTotal) * 100 : 0;
-
-                const saludTotalPond = item.segFa + (item.segEgra * 1.5);
-                const saludPctCump = item.saludMetaTotal > 0 ? (saludTotalPond / item.saludMetaTotal) * 100 : 0;
-
-                // N total usa la columna "N total" del archivo
-                const nTotal = item.nTotalArchivo;
-                const totalMeta = item.totalMeta > 0 ? item.totalMeta : (item.vaMetaTotal + item.saludMetaTotal);
-                const pctCumpCampana = totalMeta > 0 ? (nTotal / totalMeta) * 100 : 0;
+            return Array.from(map.values()).map(item => {
+                const vaSeg = item.segVida + (item.segBonif * 1.5);
+                const saludSeg = item.segFa + (item.segEgra * 1.5);
+                const vaPctCump = item.vaMeta > 0 ? (vaSeg / item.vaMeta) * 100 : item.vaPctCumpSheet;
+                const saludPctCump = item.saludMeta > 0 ? (saludSeg / item.saludMeta) * 100 : item.saludPctCumpSheet;
+                const campanaTotal = vaSeg + saludSeg;
+                const metaTotal = item.metaTotal > 0 ? item.metaTotal : (item.vaMeta + item.saludMeta);
+                const nTotal = item.nTotal > 0 ? item.nTotal : (item.segVida + item.segBonif + item.segFa + item.segEgra);
+                const pctCumpCampana = item.pctCumpCampanaSheet > 0
+                    ? item.pctCumpCampanaSheet
+                    : (metaTotal > 0 ? (campanaTotal / metaTotal) * 100 : 0);
 
                 return {
                     ...item,
-                    vaTotalPond,
+                    vaSeg,
+                    saludSeg,
                     vaPctCump,
-                    saludTotalPond,
                     saludPctCump,
                     nTotal,
-                    totalMeta,
+                    campanaTotal,
+                    metaTotal,
                     pctCumpCampana
                 };
-            }).sort((a, b) => a.sucursal.localeCompare(b.sucursal, 'es'));
+            });
         }
 
         function populateMixFilters() {
-            const allRows = buildMixSucursalRows();
             const zonaSel = document.getElementById('mix-filter-zona');
             const sucSel = document.getElementById('mix-filter-sucursal');
             const simSucSel = document.getElementById('mix-sim-sucursal-select');
             if (!zonaSel || !sucSel) return;
 
-            const foundZones = new Set(allRows.map(r => r.zona).filter(z => z && z !== 'SIN ZONA'));
-            const orderedZones = ['NORTE', 'CENTRO', 'SANTIAGO', 'SUR'].filter(z => foundZones.has(z));
-            const extraZones = [...foundZones].filter(z => !orderedZones.includes(z)).sort((a, b) => a.localeCompare(b, 'es'));
-            const zonas = [...orderedZones, ...extraZones];
+            const allItems = getMixSucursalBaseList();
+            const foundZones = new Set(allItems.map(i => i.zona).filter(z => z && z !== 'SIN ZONA'));
+            const ordered = ['NORTE', 'CENTRO', 'SANTIAGO', 'SUR'].filter(z => foundZones.has(z));
+            const extras = [...foundZones].filter(z => !ordered.includes(z)).sort((a, b) => a.localeCompare(b, 'es'));
+            const zones = [...ordered, ...extras];
 
-            zonaSel.innerHTML = '<option value="ALL">Todas las Zonas</option>' + zonas.map(z => `<option value="${z}">${z}</option>`).join('');
-            zonaSel.value = zonas.includes(AppState.mixFilters.zona) ? AppState.mixFilters.zona : 'ALL';
+            zonaSel.innerHTML = '<option value="ALL">Todas las Zonas</option>' + zones.map(z => `<option value="${z}">${z}</option>`).join('');
+            zonaSel.value = zones.includes(AppState.mixFilters.zona) ? AppState.mixFilters.zona : 'ALL';
             AppState.mixFilters.zona = zonaSel.value;
 
-            const byZona = allRows.filter(r => zonaSel.value === 'ALL' || r.zona === zonaSel.value);
-            const sucursales = byZona.map(r => r.sucursal).sort((a, b) => a.localeCompare(b, 'es'));
+            const byZona = allItems.filter(i => AppState.mixFilters.zona === 'ALL' || i.zona === AppState.mixFilters.zona);
+            const sucs = [...new Set(byZona.map(i => i.sucursal).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
 
-            sucSel.innerHTML = '<option value="ALL">Todas las Sucursales</option>' + sucursales.map(s => `<option value="${s}">${s}</option>`).join('');
-            sucSel.value = sucursales.includes(AppState.mixFilters.sucursal) ? AppState.mixFilters.sucursal : 'ALL';
+            sucSel.innerHTML = '<option value="ALL">Todas las Sucursales</option>' + sucs.map(s => `<option value="${s.replace(/"/g, '&quot;')}">${s}</option>`).join('');
+            sucSel.value = sucs.includes(AppState.mixFilters.sucursal) ? AppState.mixFilters.sucursal : 'ALL';
             AppState.mixFilters.sucursal = sucSel.value;
 
             if (simSucSel) {
-                simSucSel.innerHTML = '<option value="">Consolidado filtrado (Todas)</option>' +
-                    byZona.map(r => `<option value="${r.sucursal}">${r.sucursal}</option>`).join('');
-                if (AppState.mixSelectedSucursal && byZona.some(r => r.sucursal === AppState.mixSelectedSucursal)) {
+                const allSucsSorted = [...new Set(allItems.map(i => i.sucursal).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
+                simSucSel.innerHTML = '<option value="">Selecciona sucursal...</option>' + allSucsSorted.map(s => `<option value="${s.replace(/"/g, '&quot;')}">${s}</option>`).join('');
+                if (AppState.mixSelectedSucursal && allSucsSorted.includes(AppState.mixSelectedSucursal)) {
+                    simSucSel.value = AppState.mixSelectedSucursal;
+                } else if (AppState.mixFilters.sucursal !== 'ALL' && allSucsSorted.includes(AppState.mixFilters.sucursal)) {
+                    AppState.mixSelectedSucursal = AppState.mixFilters.sucursal;
+                    simSucSel.value = AppState.mixSelectedSucursal;
+                } else if (allSucsSorted.length > 0 && !AppState.mixSelectedSucursal) {
+                    AppState.mixSelectedSucursal = allSucsSorted[0];
                     simSucSel.value = AppState.mixSelectedSucursal;
                 } else {
-                    AppState.mixSelectedSucursal = AppState.mixFilters.sucursal !== 'ALL' ? AppState.mixFilters.sucursal : '';
-                    simSucSel.value = AppState.mixSelectedSucursal;
-                }
-            }
-        }
-
-        function getMixElapsedAndTotalDays() {
-            const txt = String(AppState.periodText || '');
-            const m = txt.match(/(\d{1,2})\s*[\/\-]\s*(\d{1,2})\s*[\/\-]\s*(\d{2,4})/);
-            if (m) {
-                const day = Math.max(1, parseInt(m[1], 10));
-                const month = parseInt(m[2], 10);
-                let year = parseInt(m[3], 10);
-                if (year < 100) year += 2000;
-                const daysInMonth = new Date(year, month, 0).getDate() || 31;
-                const elapsed = Math.min(day, daysInMonth);
-                const remaining = Math.max(1, daysInMonth - elapsed);
-                return { elapsed, daysInMonth, remaining };
-            }
-            const today = new Date();
-            const daysInMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate() || 31;
-            const elapsed = Math.max(1, today.getDate());
-            const remaining = Math.max(1, daysInMonth - elapsed);
-            return { elapsed, daysInMonth, remaining };
-        }
-
-        function renderMixSimulatorSection(filteredRows) {
-            const targetSucName = AppState.mixSelectedSucursal || (AppState.mixFilters.sucursal !== 'ALL' ? AppState.mixFilters.sucursal : '');
-            const selectedObj = targetSucName
-                ? filteredRows.find(r => r.sucursal === targetSucName) || buildMixSucursalRows().find(r => r.sucursal === targetSucName)
-                : null;
-
-            const base = selectedObj ? {
-                label: `Sucursal ${selectedObj.sucursal}`,
-                segVida: selectedObj.segVida,
-                segVidaBonif: selectedObj.segVidaBonif,
-                vaMetaTotal: selectedObj.vaMetaTotal,
-                segFa: selectedObj.segFa,
-                segEgra: selectedObj.segEgra,
-                saludMetaTotal: selectedObj.saludMetaTotal,
-                nTotal: selectedObj.nTotal,
-                totalMeta: selectedObj.totalMeta
-            } : {
-                label: AppState.mixFilters.zona !== 'ALL' ? `Consolidado Zona ${AppState.mixFilters.zona}` : 'Consolidado General',
-                segVida: filteredRows.reduce((s, r) => s + r.segVida, 0),
-                segVidaBonif: filteredRows.reduce((s, r) => s + r.segVidaBonif, 0),
-                vaMetaTotal: filteredRows.reduce((s, r) => s + r.vaMetaTotal, 0),
-                segFa: filteredRows.reduce((s, r) => s + r.segFa, 0),
-                segEgra: filteredRows.reduce((s, r) => s + r.segEgra, 0),
-                saludMetaTotal: filteredRows.reduce((s, r) => s + r.saludMetaTotal, 0),
-                nTotal: filteredRows.reduce((s, r) => s + r.nTotal, 0),
-                totalMeta: filteredRows.reduce((s, r) => s + r.totalMeta, 0)
-            };
-
-            const addVida = Math.max(0, Number(AppState.mixInputs.vida) || 0);
-            const addBonif = Math.max(0, Number(AppState.mixInputs.bonif) || 0);
-            const addFa = Math.max(0, Number(AppState.mixInputs.fa) || 0);
-            const addEgra = Math.max(0, Number(AppState.mixInputs.egra) || 0);
-
-            const simVida = base.segVida + addVida;
-            const simBonif = base.segVidaBonif + addBonif;
-            const simFa = base.segFa + addFa;
-            const simEgra = base.segEgra + addEgra;
-
-            // Puntos adicionales con multiplicador x1.5 en Vida Bonificacin y Seg. EGRA
-            const deltaPuntosSim = addVida + (addBonif * 1.5) + addFa + (addEgra * 1.5);
-            const simCampanaTotal = base.nTotal + deltaPuntosSim;
-            const simCampanaPct = base.totalMeta > 0 ? (simCampanaTotal / base.totalMeta) * 100 : 0;
-
-            const simVaPond = simVida + (simBonif * 1.5);
-            const simSaludPond = simFa + (simEgra * 1.5);
-            const simPctVa = base.vaMetaTotal > 0 ? (simVaPond / base.vaMetaTotal) * 100 : 0;
-            const simPctSalud = base.saludMetaTotal > 0 ? (simSaludPond / base.saludMetaTotal) * 100 : 0;
-
-            document.getElementById('mix-sim-campana-total').textContent = formatSmartNum(simCampanaTotal);
-            document.getElementById('mix-sim-campana-pct').textContent = `(${formatPct(simCampanaPct)})`;
-
-            const { elapsed, daysInMonth, remaining } = getMixElapsedAndTotalDays();
-            const brecha100 = Math.max(0, base.totalMeta - simCampanaTotal);
-            const ritmoActualDiario = elapsed > 0 ? (simCampanaTotal / elapsed) : simCampanaTotal;
-            const ritmoNecesarioDiario = remaining > 0 ? (brecha100 / remaining) : brecha100;
-            const proyeccionCierre = ritmoActualDiario * daysInMonth;
-            const proyeccionCierrePct = base.totalMeta > 0 ? (proyeccionCierre / base.totalMeta) * 100 : 0;
-
-            const ritmoBadge = document.getElementById('mix-ritmo-badge');
-            if (ritmoBadge) {
-                ritmoBadge.textContent = `Día ${elapsed}/${daysInMonth} • ${remaining} días rest.`;
-            }
-
-            const brechasContainer = document.getElementById('mix-brechas-ritmo-content');
-            if (brechasContainer) {
-                brechasContainer.innerHTML = `
-                    <div class="flex justify-between py-1 border-b border-slate-200 dark:border-slate-700">
-                        <span class="text-slate-600 dark:text-slate-300">Alcance analizado:</span>
-                        <strong class="text-slate-900 dark:text-white">${base.label}</strong>
-                    </div>
-                    <div class="flex justify-between py-1 border-b border-slate-200 dark:border-slate-700">
-                        <span class="text-slate-600 dark:text-slate-300">N total simulado vs Meta Total:</span>
-                        <strong class="text-slate-900 dark:text-white">${formatSmartNum(simCampanaTotal)} / ${formatSmartNum(base.totalMeta)} (${formatPct(simCampanaPct)})</strong>
-                    </div>
-                    <div class="flex justify-between py-1 border-b border-slate-200 dark:border-slate-700">
-                        <span class="text-slate-600 dark:text-slate-300">Brecha al 100% Meta Total:</span>
-                        <strong class="${brecha100 === 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">
-                            ${brecha100 === 0 ? 'Meta 100% cumplida' : `${formatSmartNum(brecha100)} pts (${Math.ceil(brecha100)} seg. x1.0 o ${Math.ceil(brecha100 / 1.5)} seg. x1.5)`}
-                        </strong>
-                    </div>
-                    <div class="flex justify-between py-1 border-b border-slate-200 dark:border-slate-700">
-                        <span class="text-slate-600 dark:text-slate-300">Ritmo actual vs Ritmo requerido:</span>
-                        <strong class="text-slate-900 dark:text-white">${formatDec1(ritmoActualDiario)} pts/día vs ${formatDec1(ritmoNecesarioDiario)} pts/día</strong>
-                    </div>
-                    <div class="flex justify-between py-1">
-                        <span class="text-slate-600 dark:text-slate-300">Proyección cierre de mes:</span>
-                        <strong class="text-indigo-700 dark:text-indigo-300">${formatSmartNum(proyeccionCierre)} pts (${formatPct(proyeccionCierrePct)})</strong>
-                    </div>
-                `;
-            }
-
-            const scenarios = [100, 110, 120, 150];
-            const escenariosContainer = document.getElementById('mix-escenarios-content');
-            if (escenariosContainer) {
-                escenariosContainer.innerHTML = scenarios.map(pct => {
-                    const targetPts = base.totalMeta * (pct / 100);
-                    const gapPts = Math.max(0, targetPts - simCampanaTotal);
-                    const seg1x = Math.ceil(gapPts);
-                    const seg15x = Math.ceil(gapPts / 1.5);
-                    const achieved = gapPts <= 0.05;
-
-                    return `
-                        <div class="p-2.5 rounded-lg border ${achieved ? 'bg-emerald-50/80 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-800' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700'}">
-                            <div class="flex items-center justify-between">
-                                <span class="font-extrabold text-xs text-[#0b2545] dark:text-sky-300">Meta ${pct}%</span>
-                                <span class="text-[11px] font-bold text-slate-500 dark:text-slate-400">Obj: ${formatSmartNum(targetPts)}</span>
-                            </div>
-                            <p class="mt-1 font-bold text-xs ${achieved ? 'text-emerald-700 dark:text-emerald-300' : 'text-slate-800 dark:text-slate-100'}">
-                                ${achieved ? '✓ Alcanzado' : `Faltan ${formatSmartNum(gapPts)} pts`}
-                            </p>
-                            ${achieved ? '' : `<p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">${formatInt(seg1x)} Vida/FA o ${formatInt(seg15x)} Bonif./EGRA</p>`}
-                        </div>
-                    `;
-                }).join('');
-            }
-
-            const lecturaAutoEl = document.getElementById('mix-lectura-automatica-content');
-            if (lecturaAutoEl) {
-                const nextScenario = scenarios.find(pct => simCampanaPct < pct - 0.05);
-                if (!nextScenario) {
-                    lecturaAutoEl.innerHTML = `
-                        <p>
-                            <strong>${base.label}</strong> supera el escenario máximo del <strong>150%</strong> en <strong>Campaña Diciembre</strong> con <strong>${formatSmartNum(simCampanaTotal)}</strong> puntos frente a una Meta Total de <strong>${formatSmartNum(base.totalMeta)}</strong> (<strong>${formatPct(simCampanaPct)}</strong>).
-                        </p>
-                    `;
-                } else {
-                    const targetPts = base.totalMeta * (nextScenario / 100);
-                    const gapPts = Math.max(0, targetPts - simCampanaTotal);
-                    const mixEquil15 = Math.ceil((gapPts * 0.5) / 1.5);
-                    const mixEquil10 = Math.max(0, Math.ceil(gapPts - (mixEquil15 * 1.5)));
-
-                    lecturaAutoEl.innerHTML = `
-                        <p>
-                            Con la combinación actual (<strong>${formatInt(simVida)}</strong> Seg. Vida, <strong>${formatInt(simBonif)}</strong> Vida Bonificacin [×1.5], <strong>${formatInt(simFa)}</strong> Seg. FA y <strong>${formatInt(simEgra)}</strong> Seg. EGRA [×1.5]), <strong>${base.label}</strong> registra un <strong>N total de ${formatSmartNum(simCampanaTotal)}</strong> frente a la Meta Total de <strong>${formatSmartNum(base.totalMeta)}</strong> (<strong>${formatPct(simCampanaPct)}</strong> de cumplimiento; Vida Asistida: <strong>${formatPct(simPctVa)}</strong> vs Meta Seg ${formatSmartNum(base.vaMetaTotal)}, Salud CCSS: <strong>${formatPct(simPctSalud)}</strong> vs Meta Seg ${formatSmartNum(base.saludMetaTotal)}).
-                        </p>
-                        <p>
-                            Para alcanzar el <strong>${nextScenario}%</strong> (<strong>${formatSmartNum(targetPts)}</strong> puntos), faltan <strong>${formatSmartNum(gapPts)}</strong> puntos: esto equivale a <strong>${formatInt(Math.ceil(gapPts))}</strong> seguros de Vida Asistida / FA (×1.0), o bien <strong>${formatInt(Math.ceil(gapPts / 1.5))}</strong> seguros de Vida Bonificacin / EGRA (×1.5), o una combinación de <strong>${formatInt(mixEquil15)}</strong> seguros ×1.5 + <strong>${formatInt(mixEquil10)}</strong> seguros ×1.0.
-                        </p>
-                    `;
+                    simSucSel.value = AppState.mixSelectedSucursal || '';
                 }
             }
         }
 
         function renderMixVidaSaludTab() {
             renderPeriodAcrossAllTabs();
-            const allRows = buildMixSucursalRows();
+            const allItems = getMixSucursalBaseList();
             const { zona, sucursal } = AppState.mixFilters;
 
-            const filteredRows = allRows.filter(r =>
-                (zona === 'ALL' || r.zona === zona) &&
-                (sucursal === 'ALL' || r.sucursal === sucursal)
-            );
+            const filtered = allItems
+                .filter(i => (zona === 'ALL' || i.zona === zona) && (sucursal === 'ALL' || i.sucursal === sucursal))
+                .sort((a, b) => a.sucursal.localeCompare(b.sucursal, 'es'));
 
             document.getElementById('mix-header-zona-sucursal').textContent =
                 `Zona: ${zona === 'ALL' ? 'TODAS' : zona} | Sucursal: ${sucursal === 'ALL' ? 'TODAS' : sucursal}`;
-            document.getElementById('mix-header-rows-count').textContent = `${formatInt(filteredRows.length)} sucursales`;
+            document.getElementById('mix-header-rows-count').textContent = `${formatInt(filtered.length)} sucursales`;
 
-            const totVida = filteredRows.reduce((s, r) => s + r.segVida, 0);
-            const totBonif = filteredRows.reduce((s, r) => s + r.segVidaBonif, 0);
-            const totVaMeta = filteredRows.reduce((s, r) => s + r.vaMetaTotal, 0);
-            const totVaPond = filteredRows.reduce((s, r) => s + r.vaTotalPond, 0);
-            const totVaPct = totVaMeta > 0 ? (totVaPond / totVaMeta) * 100 : 0;
+            const totVida = filtered.reduce((s, r) => s + r.segVida, 0);
+            const totBonif = filtered.reduce((s, r) => s + r.segBonif, 0);
+            const totVaSeg = filtered.reduce((s, r) => s + r.vaSeg, 0);
+            const totVaMeta = filtered.reduce((s, r) => s + r.vaMeta, 0);
+            const totSaludSeg = filtered.reduce((s, r) => s + r.saludSeg, 0);
+            const totSaludMeta = filtered.reduce((s, r) => s + r.saludMeta, 0);
+            const totCampana = filtered.reduce((s, r) => s + r.campanaTotal, 0);
+            const totMetaTotal = filtered.reduce((s, r) => s + r.metaTotal, 0);
 
-            const totFa = filteredRows.reduce((s, r) => s + r.segFa, 0);
-            const totEgra = filteredRows.reduce((s, r) => s + r.segEgra, 0);
-            const totSaludSegSimple = totFa + totEgra;
-            const totSaludMeta = filteredRows.reduce((s, r) => s + r.saludMetaTotal, 0);
-            const totSaludPond = filteredRows.reduce((s, r) => s + r.saludTotalPond, 0);
-            const totSaludPct = totSaludMeta > 0 ? (totSaludPond / totSaludMeta) * 100 : 0;
-
-            const totNTotal = filteredRows.reduce((s, r) => s + r.nTotal, 0);
-            const totMetaTotal = filteredRows.reduce((s, r) => s + r.totalMeta, 0);
-            const totCampanaPct = totMetaTotal > 0 ? (totNTotal / totMetaTotal) * 100 : 0;
+            const hdrCumpVa = totVaMeta > 0 ? (totVaSeg / totVaMeta) * 100 : 0;
+            const hdrCumpSalud = totSaludMeta > 0 ? (totSaludSeg / totSaludMeta) * 100 : 0;
+            const hdrCumpCampana = filtered.length === 1
+                ? filtered[0].pctCumpCampana
+                : (totMetaTotal > 0 ? (totCampana / totMetaTotal) * 100 : 0);
 
             document.getElementById('mix-hdr-vida').textContent = formatInt(totVida);
             document.getElementById('mix-hdr-bonif').textContent = formatInt(totBonif);
-            document.getElementById('mix-hdr-cump-va').textContent = formatPct(totVaPct);
-            document.getElementById('mix-hdr-salud-seg').textContent = formatInt(totSaludSegSimple);
-            document.getElementById('mix-hdr-cump-salud').textContent = formatPct(totSaludPct);
-            document.getElementById('mix-hdr-cump-campana').textContent = formatPct(totCampanaPct);
+            document.getElementById('mix-hdr-cump-va').textContent = formatPct(hdrCumpVa);
+            document.getElementById('mix-hdr-salud-seg').textContent = formatSmartNum(totSaludSeg);
+            document.getElementById('mix-hdr-cump-salud').textContent = formatPct(hdrCumpSalud);
+            document.getElementById('mix-hdr-cump-campana').textContent = formatPct(hdrCumpCampana);
 
             const tbody = document.getElementById('mix-suc-tbody');
             const tfoot = document.getElementById('mix-suc-tfoot');
 
-            if (filteredRows.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="14" class="py-8 text-center text-slate-400">No hay sucursales disponibles para los filtros seleccionados.</td></tr>`;
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="14" class="py-8 text-center text-slate-400">No hay sucursales para los filtros seleccionados.</td></tr>`;
                 tfoot.innerHTML = '';
             } else {
-                tbody.innerHTML = filteredRows.map(r => {
+                tbody.innerHTML = filtered.map(r => {
                     const isSelected = AppState.mixSelectedSucursal === r.sucursal;
                     const rowClass = isSelected
-                        ? 'bg-blue-100/90 dark:bg-blue-900/50 ring-2 ring-inset ring-blue-600 cursor-pointer transition-colors'
+                        ? 'bg-emerald-100/90 dark:bg-emerald-900/50 ring-2 ring-inset ring-emerald-600 cursor-pointer transition-colors'
                         : 'hover:bg-blue-50/40 dark:hover:bg-slate-800/70 cursor-pointer transition-colors';
-
                     return `
                         <tr data-mix-sucursal="${r.sucursal.replace(/"/g, '&quot;')}" class="mix-suc-row ${rowClass}">
-                            <td class="py-2.5 px-2.5 text-center font-bold text-slate-900 dark:text-white">${r.sucursal}${isSelected ? ' ✓' : ''}</td>
-                            <td class="py-2.5 px-2.5 text-center font-bold text-slate-800 dark:text-slate-100 tabular-nums">${formatInt(r.segVida)}</td>
-                            <td class="py-2.5 px-2.5 text-center font-bold text-amber-700 dark:text-amber-300 tabular-nums">${formatInt(r.segVidaBonif)}</td>
-                            <td class="py-2.5 px-2.5 text-center font-bold text-sky-700 dark:text-sky-400 tabular-nums">${formatPct(r.vaPctCump)}</td>
-                            <td class="py-2.5 px-2.5 text-center font-semibold text-slate-600 dark:text-slate-300 tabular-nums">${formatSmartNum(r.vaMetaTotal)}</td>
-                            <td class="py-2.5 px-2.5 text-center font-extrabold text-sky-800 dark:text-sky-300 tabular-nums">${formatPct(r.vaPctCump)}</td>
-                            <td class="py-2.5 px-2.5 text-center font-bold text-slate-800 dark:text-slate-100 tabular-nums">${formatInt(r.segFa)}</td>
-                            <td class="py-2.5 px-2.5 text-center font-bold text-indigo-700 dark:text-indigo-300 tabular-nums">${formatInt(r.segEgra)}</td>
-                            <td class="py-2.5 px-2.5 text-center font-bold text-indigo-700 dark:text-indigo-400 tabular-nums">${formatPct(r.saludPctCump)}</td>
-                            <td class="py-2.5 px-2.5 text-center font-semibold text-slate-600 dark:text-slate-300 tabular-nums">${formatSmartNum(r.saludMetaTotal)}</td>
-                            <td class="py-2.5 px-2.5 text-center font-extrabold text-indigo-800 dark:text-indigo-300 tabular-nums">${formatPct(r.saludPctCump)}</td>
-                            <td class="py-2.5 px-2.5 text-center font-extrabold text-slate-900 dark:text-white tabular-nums">${formatSmartNum(r.nTotal)}</td>
-                            <td class="py-2.5 px-2.5 text-center font-semibold text-slate-700 dark:text-slate-200 tabular-nums">${formatSmartNum(r.totalMeta)}</td>
-                            <td class="py-2.5 px-2.5 text-center font-extrabold text-emerald-700 dark:text-emerald-400 tabular-nums">${formatPct(r.pctCumpCampana)}</td>
+                            <td class="py-3 px-2.5 text-center font-bold text-slate-900 dark:text-white">${r.sucursal}${isSelected ? ' ✓' : ''}</td>
+                            <td class="py-3 px-2.5 text-center font-bold text-slate-800 dark:text-slate-100 tabular-nums">${formatInt(r.segVida)}</td>
+                            <td class="py-3 px-2.5 text-center font-bold text-amber-700 dark:text-amber-300 tabular-nums">${formatInt(r.segBonif)}</td>
+                            <td class="py-3 px-2.5 text-center font-bold text-sky-700 dark:text-sky-400 tabular-nums">${formatPct(r.vaPctCump)}</td>
+                            <td class="py-3 px-2.5 text-center font-semibold text-slate-600 dark:text-slate-300 tabular-nums">${formatInt(r.vaMeta)}</td>
+                            <td class="py-3 px-2.5 text-center font-bold text-sky-700 dark:text-sky-400 tabular-nums">${formatPct(r.vaPctCump)}</td>
+                            <td class="py-3 px-2.5 text-center font-bold text-slate-800 dark:text-slate-100 tabular-nums">${formatInt(r.segFa)}</td>
+                            <td class="py-3 px-2.5 text-center font-bold text-indigo-700 dark:text-indigo-300 tabular-nums">${formatInt(r.segEgra)}</td>
+                            <td class="py-3 px-2.5 text-center font-bold text-indigo-700 dark:text-indigo-400 tabular-nums">${formatPct(r.saludPctCump)}</td>
+                            <td class="py-3 px-2.5 text-center font-semibold text-slate-600 dark:text-slate-300 tabular-nums">${formatInt(r.saludMeta)}</td>
+                            <td class="py-3 px-2.5 text-center font-bold text-indigo-700 dark:text-indigo-400 tabular-nums">${formatPct(r.saludPctCump)}</td>
+                            <td class="py-3 px-2.5 text-center font-extrabold text-slate-900 dark:text-white tabular-nums">${formatSmartNum(r.nTotal)}</td>
+                            <td class="py-3 px-2.5 text-center font-bold text-slate-700 dark:text-slate-200 tabular-nums">${formatInt(r.metaTotal)}</td>
+                            <td class="py-3 px-2.5 text-center font-extrabold text-emerald-700 dark:text-emerald-400 tabular-nums">${formatPct(r.pctCumpCampana)}</td>
                         </tr>
                     `;
                 }).join('');
 
+                const totNTotal = filtered.reduce((s, r) => s + r.nTotal, 0);
+
                 tfoot.innerHTML = `
                     <tr>
-                        <td class="py-3 px-2.5 text-center uppercase">TOTAL (${filteredRows.length})</td>
-                        <td class="py-3 px-2.5 text-center tabular-nums">${formatInt(totVida)}</td>
-                        <td class="py-3 px-2.5 text-center tabular-nums">${formatInt(totBonif)}</td>
-                        <td class="py-3 px-2.5 text-center tabular-nums">${formatPct(totVaPct)}</td>
-                        <td class="py-3 px-2.5 text-center tabular-nums">${formatSmartNum(totVaMeta)}</td>
-                        <td class="py-3 px-2.5 text-center tabular-nums">${formatPct(totVaPct)}</td>
-                        <td class="py-3 px-2.5 text-center tabular-nums">${formatInt(totFa)}</td>
-                        <td class="py-3 px-2.5 text-center tabular-nums">${formatInt(totEgra)}</td>
-                        <td class="py-3 px-2.5 text-center tabular-nums">${formatPct(totSaludPct)}</td>
-                        <td class="py-3 px-2.5 text-center tabular-nums">${formatSmartNum(totSaludMeta)}</td>
-                        <td class="py-3 px-2.5 text-center tabular-nums">${formatPct(totSaludPct)}</td>
-                        <td class="py-3 px-2.5 text-center tabular-nums">${formatSmartNum(totNTotal)}</td>
-                        <td class="py-3 px-2.5 text-center tabular-nums">${formatSmartNum(totMetaTotal)}</td>
-                        <td class="py-3 px-2.5 text-center tabular-nums">${formatPct(totCampanaPct)}</td>
+                        <td class="py-3.5 px-2.5 text-center uppercase">TOTAL (${filtered.length})</td>
+                        <td class="py-3.5 px-2.5 text-center tabular-nums">${formatInt(totVida)}</td>
+                        <td class="py-3.5 px-2.5 text-center tabular-nums">${formatInt(totBonif)}</td>
+                        <td class="py-3.5 px-2.5 text-center tabular-nums">${formatPct(hdrCumpVa)}</td>
+                        <td class="py-3.5 px-2.5 text-center tabular-nums">${formatInt(totVaMeta)}</td>
+                        <td class="py-3.5 px-2.5 text-center tabular-nums">${formatPct(hdrCumpVa)}</td>
+                        <td class="py-3.5 px-2.5 text-center tabular-nums">${formatInt(filtered.reduce((s, r) => s + r.segFa, 0))}</td>
+                        <td class="py-3.5 px-2.5 text-center tabular-nums">${formatInt(filtered.reduce((s, r) => s + r.segEgra, 0))}</td>
+                        <td class="py-3.5 px-2.5 text-center tabular-nums">${formatPct(hdrCumpSalud)}</td>
+                        <td class="py-3.5 px-2.5 text-center tabular-nums">${formatInt(totSaludMeta)}</td>
+                        <td class="py-3.5 px-2.5 text-center tabular-nums">${formatPct(hdrCumpSalud)}</td>
+                        <td class="py-3.5 px-2.5 text-center tabular-nums">${formatSmartNum(totNTotal)}</td>
+                        <td class="py-3.5 px-2.5 text-center tabular-nums">${formatInt(totMetaTotal)}</td>
+                        <td class="py-3.5 px-2.5 text-center tabular-nums">${formatPct(hdrCumpCampana)}</td>
                     </tr>
                 `;
 
-                document.querySelectorAll('.mix-suc-row').forEach(tr => {
+                tbody.querySelectorAll('.mix-suc-row').forEach(tr => {
                     tr.addEventListener('click', () => {
                         const clickedSuc = tr.dataset.mixSucursal;
                         AppState.mixSelectedSucursal = (AppState.mixSelectedSucursal === clickedSuc) ? '' : clickedSuc;
-                        const simSel = document.getElementById('mix-sim-sucursal-select');
-                        if (simSel) simSel.value = AppState.mixSelectedSucursal;
+                        const simSelect = document.getElementById('mix-sim-sucursal-select');
+                        if (simSelect) simSelect.value = AppState.mixSelectedSucursal;
                         renderMixVidaSaludTab();
                     });
                 });
             }
 
-            renderMixSimulatorSection(filteredRows);
+            renderMixSimulator(allItems, filtered);
+        }
+
+        function renderMixSimulator(allItems, filteredItems) {
+            const brechasEl = document.getElementById('mix-brechas-ritmo-content');
+            const escEl = document.getElementById('mix-escenarios-content');
+            const lecturaEl = document.getElementById('mix-lectura-automatica-content');
+            const simTotalEl = document.getElementById('mix-sim-campana-total');
+            const simPctEl = document.getElementById('mix-sim-campana-pct');
+            const ritmoBadge = document.getElementById('mix-ritmo-badge');
+            if (!brechasEl || !escEl || !lecturaEl) return;
+
+            let targetObj = null;
+            let scopeLabel = '';
+
+            if (AppState.mixSelectedSucursal) {
+                targetObj = allItems.find(i => i.sucursal === AppState.mixSelectedSucursal);
+                scopeLabel = `Sucursal ${AppState.mixSelectedSucursal}`;
+            } else if (filteredItems.length > 0) {
+                const segVida = filteredItems.reduce((s, r) => s + r.segVida, 0);
+                const segBonif = filteredItems.reduce((s, r) => s + r.segBonif, 0);
+                const segFa = filteredItems.reduce((s, r) => s + r.segFa, 0);
+                const segEgra = filteredItems.reduce((s, r) => s + r.segEgra, 0);
+                const vaMeta = filteredItems.reduce((s, r) => s + r.vaMeta, 0);
+                const saludMeta = filteredItems.reduce((s, r) => s + r.saludMeta, 0);
+                const metaTotal = filteredItems.reduce((s, r) => s + r.metaTotal, 0);
+                const vaSeg = segVida + segBonif * 1.5;
+                const saludSeg = segFa + segEgra * 1.5;
+                const campanaTotal = vaSeg + saludSeg;
+                targetObj = {
+                    sucursal: AppState.mixFilters.zona === 'ALL' ? 'TOTAL SELECCIÓN' : `ZONA ${AppState.mixFilters.zona}`,
+                    zona: AppState.mixFilters.zona,
+                    segVida, segBonif, segFa, segEgra,
+                    vaMeta, saludMeta, metaTotal,
+                    vaSeg, saludSeg, campanaTotal,
+                    pctCumpCampana: metaTotal > 0 ? (campanaTotal / metaTotal) * 100 : 0
+                };
+                scopeLabel = targetObj.sucursal;
+            }
+
+            if (!targetObj) {
+                simTotalEl.textContent = '0.0';
+                simPctEl.textContent = '(0.0%)';
+                ritmoBadge.textContent = '-';
+                brechasEl.innerHTML = `<p class="text-slate-400">Sin datos para simular.</p>`;
+                escEl.innerHTML = `<p class="text-slate-400 col-span-2">Sin datos para escenarios.</p>`;
+                lecturaEl.innerHTML = `<p class="text-slate-400">Sin datos para lectura automática.</p>`;
+                return;
+            }
+
+            const addVida = Math.max(0, Math.floor(Number(AppState.mixInputs.vida) || 0));
+            const addBonif = Math.max(0, Math.floor(Number(AppState.mixInputs.bonif) || 0));
+            const addFa = Math.max(0, Math.floor(Number(AppState.mixInputs.fa) || 0));
+            const addEgra = Math.max(0, Math.floor(Number(AppState.mixInputs.egra) || 0));
+
+            const simVaSeg = targetObj.vaSeg + addVida + (addBonif * 1.5);
+            const simSaludSeg = targetObj.saludSeg + addFa + (addEgra * 1.5);
+            const simCampanaTotal = simVaSeg + simSaludSeg;
+            const metaTotal = targetObj.metaTotal;
+            const simPct = metaTotal > 0 ? (simCampanaTotal / metaTotal) * 100 : 0;
+
+            simTotalEl.textContent = formatDec1(simCampanaTotal);
+            simPctEl.textContent = `(${formatPct(simPct)})`;
+
+            const brechaActual = Math.max(0, metaTotal - targetObj.campanaTotal);
+            const brechaSimulada = Math.max(0, metaTotal - simCampanaTotal);
+            const aporteSimulado = Math.max(0, simCampanaTotal - targetObj.campanaTotal);
+
+            const now = new Date();
+            const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+            const currentDay = Math.max(1, Math.min(daysInMonth, now.getDate()));
+            const remainingDays = Math.max(1, daysInMonth - currentDay);
+            const ritmoDiarioActual = targetObj.campanaTotal / currentDay;
+            const ritmoRequeridoRestante = brechaSimulada / remainingDays;
+
+            if (simPct >= 100) {
+                ritmoBadge.textContent = 'META 100% LOGRADA';
+                ritmoBadge.className = 'px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-200';
+            } else if (ritmoDiarioActual >= ritmoRequeridoRestante) {
+                ritmoBadge.textContent = 'EN RITMO';
+                ritmoBadge.className = 'px-2 py-0.5 rounded text-[11px] font-bold bg-blue-100 text-blue-800 dark:bg-blue-900/60 dark:text-blue-200';
+            } else {
+                ritmoBadge.textContent = 'ACELERAR RITMO';
+                ritmoBadge.className = 'px-2 py-0.5 rounded text-[11px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-200';
+            }
+
+            brechasEl.innerHTML = `
+                <p><strong>${scopeLabel}</strong> • Meta Total (Total vida+salud): <strong>${formatInt(metaTotal)}</strong></p>
+                <p>Campaña Diciembre actual: <strong>${formatDec1(targetObj.campanaTotal)}</strong> (${formatPct(targetObj.pctCumpCampana)}) • Brecha actual: <strong>${formatDec1(brechaActual)}</strong></p>
+                <p>Aporte simulación: <strong>+${formatDec1(aporteSimulado)}</strong> • Nueva brecha a 100%: <strong>${formatDec1(brechaSimulada)}</strong></p>
+                <p>Ritmo actual: <strong>${formatDec1(ritmoDiarioActual)}/día</strong> (día ${currentDay}/${daysInMonth}) • Ritmo requerido en ${remainingDays} días restantes: <strong>${formatDec1(ritmoRequeridoRestante)}/día</strong></p>
+            `;
+
+            const escenarios = [100, 110, 120, 150];
+            escEl.innerHTML = escenarios.map(pct => {
+                const metaEsc = metaTotal * (pct / 100);
+                const faltaEsc = Math.max(0, metaEsc - simCampanaTotal);
+                const eqVida = Math.ceil(faltaEsc);
+                const eqBonif = Math.ceil(faltaEsc / 1.5);
+                const eqFa = Math.ceil(faltaEsc);
+                const eqEgra = Math.ceil(faltaEsc / 1.5);
+                return `
+                    <div class="p-2.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 space-y-1">
+                        <div class="flex items-center justify-between font-extrabold text-[#0b2545] dark:text-sky-300">
+                            <span>Meta ${pct}%</span>
+                            <span>${formatDec1(metaEsc)}</span>
+                        </div>
+                        <p class="text-[11px] text-slate-600 dark:text-slate-300">Faltan: <strong>${formatDec1(faltaEsc)}</strong></p>
+                        <p class="text-[10px] text-slate-500 dark:text-slate-400">
+                            Equiv.: <strong>${formatInt(eqVida)}</strong> Vida/FA o <strong>${formatInt(eqBonif)}</strong> Bonif./EGRA (x1.5)
+                        </p>
+                    </div>
+                `;
+            }).join('');
+
+            const faltan100 = Math.max(0, metaTotal - simCampanaTotal);
+            const faltan110 = Math.max(0, (metaTotal * 1.1) - simCampanaTotal);
+            const faltan120 = Math.max(0, (metaTotal * 1.2) - simCampanaTotal);
+            const faltan150 = Math.max(0, (metaTotal * 1.5) - simCampanaTotal);
+
+            lecturaEl.innerHTML = `
+                <p>
+                    En <strong>${scopeLabel}</strong>, la Campaña Diciembre simulada alcanza <strong>${formatDec1(simCampanaTotal)}</strong> de una Meta Total de <strong>${formatInt(metaTotal)}</strong> (<strong>${formatPct(simPct)}</strong>), considerando Bonificación x1.5 y EGRA x1.5.
+                </p>
+                <p>
+                    Para llegar al <strong>100%</strong> faltan <strong>${formatDec1(faltan100)}</strong> (equivale a <strong>${formatInt(Math.ceil(faltan100))}</strong> Vida/FA o <strong>${formatInt(Math.ceil(faltan100 / 1.5))}</strong> Bonif./EGRA); para el <strong>110%</strong> faltan <strong>${formatDec1(faltan110)}</strong>; para el <strong>120%</strong> faltan <strong>${formatDec1(faltan120)}</strong>; y para el <strong>150%</strong> faltan <strong>${formatDec1(faltan150)}</strong>.
+                </p>
+            `;
         }
 
         /* =========================================================================
            EXPORTACIÓN A PNG
            ========================================================================= */
-        async function exportElementAsPng(elementId, filenamePrefix) {
-            const targetEl = document.getElementById(elementId);
-            if (!targetEl) return;
-
-            notifyUser('Generando captura PNG...', 'info');
-
+        async function exportElementToPng(element, filenameBase) {
+            if (!element || typeof html2canvas !== 'function') {
+                notifyUser('No es posible exportar a PNG en este momento.', 'error');
+                return;
+            }
             const isDark = document.documentElement.classList.contains('dark');
             const bgColor = isDark ? '#020617' : '#f4f6f9';
-
-            const scrollableNodes = [targetEl, ...targetEl.querySelectorAll('.overflow-x-auto')];
-            const savedStyles = [];
-
-            scrollableNodes.forEach(node => {
-                savedStyles.push({
-                    node,
-                    overflow: node.style.overflow,
-                    overflowX: node.style.overflowX,
-                    width: node.style.width,
-                    maxWidth: node.style.maxWidth
-                });
-                node.style.overflow = 'visible';
-                node.style.overflowX = 'visible';
-                if (node.scrollWidth > node.clientWidth) {
-                    node.style.width = `${node.scrollWidth}px`;
-                    node.style.maxWidth = 'none';
-                }
-            });
-
-            const captureWidth = Math.max(targetEl.scrollWidth, targetEl.offsetWidth);
-
             try {
-                const canvas = await html2canvas(targetEl, {
+                notifyUser('Generando imagen PNG...', 'info');
+                const canvas = await html2canvas(element, {
                     scale: 2,
-                    useCORS: true,
                     backgroundColor: bgColor,
-                    logging: false,
-                    width: captureWidth,
-                    windowWidth: Math.max(document.documentElement.clientWidth, captureWidth + 40)
+                    useCORS: true,
+                    logging: false
                 });
-
-                const now = new Date();
-                const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}_${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}`;
-                const dataUrl = canvas.toDataURL('image/png');
-
                 const link = document.createElement('a');
-                link.download = `${filenamePrefix}_${stamp}.png`;
-                link.href = dataUrl;
-                document.body.appendChild(link);
+                link.download = `${filenameBase}_${new Date().toISOString().slice(0, 10)}.png`;
+                link.href = canvas.toDataURL('image/png');
                 link.click();
-                document.body.removeChild(link);
-
-                notifyUser(`Imagen ${filenamePrefix}_${stamp}.png descargada.`, 'success');
+                notifyUser('PNG descargado correctamente.', 'success');
             } catch (err) {
-                console.error('Error exportando PNG:', err);
-                notifyUser('No se pudo generar la imagen PNG.', 'error');
-            } finally {
-                savedStyles.forEach(s => {
-                    s.node.style.overflow = s.overflow;
-                    s.node.style.overflowX = s.overflowX;
-                    s.node.style.width = s.width;
-                    s.node.style.maxWidth = s.maxWidth;
-                });
+                console.error('Error al exportar PNG:', err);
+                notifyUser('Error al generar la imagen PNG.', 'error');
             }
         }
 
         /* =========================================================================
            INICIALIZACIÓN Y EVENTOS
            ========================================================================= */
-        document.addEventListener('DOMContentLoaded', () => {
+        function initApp() {
+            const savedTheme = localStorage.getItem('seguros_theme');
+            if (savedTheme === 'dark') {
+                document.documentElement.classList.add('dark');
+            } else {
+                document.documentElement.classList.remove('dark');
+            }
+
+            document.getElementById('btn-theme-toggle').addEventListener('click', () => {
+                const isDark = document.documentElement.classList.toggle('dark');
+                localStorage.setItem('seguros_theme', isDark ? 'dark' : 'light');
+            });
+
             document.querySelectorAll('.tab-switch-btn').forEach(btn => {
                 btn.addEventListener('click', () => switchTab(btn.dataset.tab));
             });
@@ -4207,47 +4144,51 @@
             document.getElementById('btn-hero-connect-gs').addEventListener('click', () => syncFromGoogleSheet({ silentToast: false }));
             document.getElementById('btn-refresh-report').addEventListener('click', handleRefreshReportClick);
 
-            document.getElementById('auto-refresh-select').addEventListener('change', (e) => {
+            const autoSelect = document.getElementById('auto-refresh-select');
+            autoSelect.value = String(GoogleSheetConfig.autoRefreshMinutes);
+            autoSelect.addEventListener('change', (e) => {
                 GoogleSheetConfig.autoRefreshMinutes = Number(e.target.value);
                 startAutoRefreshTimer();
                 if (GoogleSheetConfig.autoRefreshMinutes > 0) {
-                    notifyUser(`Sincronización automática cada ${GoogleSheetConfig.autoRefreshMinutes} min.`, 'info');
+                    notifyUser(`Actualización automática cada ${GoogleSheetConfig.autoRefreshMinutes} min.`, 'info');
+                    if (GoogleSheetConfig.lastSourceMode === 'gsheet') {
+                        syncFromGoogleSheet({ silentToast: true });
+                    }
                 } else {
-                    notifyUser('Sincronización automática desactivada (Manual).', 'info');
+                    notifyUser('Actualización automática desactivada (modo manual).', 'info');
                 }
             });
 
             const fileInput = document.getElementById('excel-file-input');
             fileInput.addEventListener('change', (e) => {
-                const file = e.target.files?.[0];
-                if (file) processExcelFile(file);
-                e.target.value = '';
+                if (e.target.files && e.target.files[0]) {
+                    processExcelFile(e.target.files[0]);
+                    e.target.value = '';
+                }
             });
 
             const dropzone = document.getElementById('dropzone-card');
-            if (dropzone) {
-                ['dragenter', 'dragover'].forEach(evtName => {
-                    dropzone.addEventListener(evtName, (e) => {
-                        e.preventDefault();
-                        dropzone.classList.add('border-blue-600', 'bg-blue-50/40', 'dark:bg-slate-800/70');
-                    });
+            ['dragenter', 'dragover'].forEach(evtName => {
+                dropzone.addEventListener(evtName, (e) => {
+                    e.preventDefault();
+                    dropzone.classList.add('border-blue-500', 'bg-blue-50/40', 'dark:bg-blue-950/20');
                 });
-                ['dragleave', 'drop'].forEach(evtName => {
-                    dropzone.addEventListener(evtName, (e) => {
-                        e.preventDefault();
-                        dropzone.classList.remove('border-blue-600', 'bg-blue-50/40', 'dark:bg-slate-800/70');
-                    });
+            });
+            ['dragleave', 'drop'].forEach(evtName => {
+                dropzone.addEventListener(evtName, (e) => {
+                    e.preventDefault();
+                    dropzone.classList.remove('border-blue-500', 'bg-blue-50/40', 'dark:bg-blue-950/20');
                 });
-                dropzone.addEventListener('drop', (e) => {
-                    const file = e.dataTransfer?.files?.[0];
-                    if (file) processExcelFile(file);
-                });
-            }
+            });
+            dropzone.addEventListener('drop', (e) => {
+                if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+                    processExcelFile(e.dataTransfer.files[0]);
+                }
+            });
 
-            // Pestaña 1: Panel Integral
             document.getElementById('cm-filter-zona').addEventListener('change', (e) => {
                 AppState.cmZonaFilter = e.target.value;
-                AppState.cmSelectedZonaRow = e.target.value === 'ALL' ? null : e.target.value;
+                AppState.cmSelectedZonaRow = null;
                 AppState.selectedSucursal = null;
                 renderCuadroMandoTab();
             });
@@ -4259,10 +4200,9 @@
                 renderCuadroMandoTab();
             });
 
-            // Pestaña 2: Vida/Salud
             document.getElementById('vs-filter-zona').addEventListener('change', (e) => {
                 AppState.vsZonaFilter = e.target.value;
-                AppState.vsSelectedZonaRow = e.target.value === 'ALL' ? null : e.target.value;
+                AppState.vsSelectedZonaRow = null;
                 AppState.vsSelectedSucursal = null;
                 renderVidaSaludTab();
             });
@@ -4274,59 +4214,67 @@
                 renderVidaSaludTab();
             });
 
-            // Pestaña 3: Detalle Ejecutivos
             document.getElementById('ej-filter-zona').addEventListener('change', (e) => {
                 AppState.ejecFilters.zona = e.target.value;
+                AppState.ejecFilters.sucursal = 'ALL';
+                AppState.ejecFilters.cargos = [];
+                AppState.ejecFilters.ejecutivos = [];
                 AppState.selectedEjecKey = null;
                 populateEjecFilters();
                 renderEjecutivosTab();
             });
             document.getElementById('ej-filter-sucursal').addEventListener('change', (e) => {
                 AppState.ejecFilters.sucursal = e.target.value;
+                AppState.ejecFilters.cargos = [];
+                AppState.ejecFilters.ejecutivos = [];
                 AppState.selectedEjecKey = null;
                 populateEjecFilters();
                 renderEjecutivosTab();
             });
 
-            const cargoWrapper = document.getElementById('ej-cargo-multiselect-wrapper');
             const cargoBtn = document.getElementById('ej-cargo-dropdown-btn');
             const cargoMenu = document.getElementById('ej-cargo-dropdown-menu');
-            const ejWrapper = document.getElementById('ej-ejecutivo-multiselect-wrapper');
             const ejBtn = document.getElementById('ej-ejecutivo-dropdown-btn');
             const ejMenu = document.getElementById('ej-ejecutivo-dropdown-menu');
 
-            if (cargoBtn && cargoMenu) {
-                cargoBtn.addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    if (ejMenu) {
-                        ejMenu.classList.add('hidden');
-                        if (ejBtn) ejBtn.setAttribute('aria-expanded', 'false');
-                    }
-                    const isHidden = cargoMenu.classList.toggle('hidden');
-                    cargoBtn.setAttribute('aria-expanded', String(!isHidden));
-                });
-            }
+            cargoBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const isHidden = cargoMenu.classList.contains('hidden');
+                ejMenu.classList.add('hidden');
+                ejBtn.setAttribute('aria-expanded', 'false');
+                if (isHidden) {
+                    cargoMenu.classList.remove('hidden');
+                    cargoBtn.setAttribute('aria-expanded', 'true');
+                } else {
+                    cargoMenu.classList.add('hidden');
+                    cargoBtn.setAttribute('aria-expanded', 'false');
+                }
+            });
 
-            if (ejBtn && ejMenu) {
-                ejBtn.addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    if (cargoMenu) {
-                        cargoMenu.classList.add('hidden');
-                        if (cargoBtn) cargoBtn.setAttribute('aria-expanded', 'false');
-                    }
-                    const isHidden = ejMenu.classList.toggle('hidden');
-                    ejBtn.setAttribute('aria-expanded', String(!isHidden));
-                });
-            }
+            ejBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const isHidden = ejMenu.classList.contains('hidden');
+                cargoMenu.classList.add('hidden');
+                cargoBtn.setAttribute('aria-expanded', 'false');
+                if (isHidden) {
+                    ejMenu.classList.remove('hidden');
+                    ejBtn.setAttribute('aria-expanded', 'true');
+                } else {
+                    ejMenu.classList.add('hidden');
+                    ejBtn.setAttribute('aria-expanded', 'false');
+                }
+            });
 
             document.addEventListener('click', (e) => {
-                if (cargoWrapper && cargoMenu && !cargoWrapper.contains(e.target)) {
+                const cargoWrapper = document.getElementById('ej-cargo-multiselect-wrapper');
+                if (cargoWrapper && !cargoWrapper.contains(e.target)) {
                     cargoMenu.classList.add('hidden');
-                    if (cargoBtn) cargoBtn.setAttribute('aria-expanded', 'false');
+                    cargoBtn.setAttribute('aria-expanded', 'false');
                 }
-                if (ejWrapper && ejMenu && !ejWrapper.contains(e.target)) {
+                const ejWrapper = document.getElementById('ej-ejecutivo-multiselect-wrapper');
+                if (ejWrapper && !ejWrapper.contains(e.target)) {
                     ejMenu.classList.add('hidden');
-                    if (ejBtn) ejBtn.setAttribute('aria-expanded', 'false');
+                    ejBtn.setAttribute('aria-expanded', 'false');
                 }
             });
 
@@ -4336,114 +4284,108 @@
                 renderEjecutivosTab();
             });
 
-            document.querySelectorAll('.ej-sort-btn').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    const key = btn.dataset.sortKey;
-                    const type = btn.dataset.sortType || 'number';
-                    if (AppState.ejecSort.key === key) {
-                        AppState.ejecSort.dir = AppState.ejecSort.dir === 'desc' ? 'asc' : 'desc';
-                    } else {
-                        AppState.ejecSort.key = key;
-                        AppState.ejecSort.type = type;
-                        AppState.ejecSort.dir = type === 'text' ? 'asc' : 'desc';
-                    }
-                    renderEjecutivosTab();
-                });
-            });
-
             document.getElementById('ej-btn-clear-filter').addEventListener('click', () => {
                 AppState.ejecFilters = { zona: 'ALL', sucursal: 'ALL', cargos: [], ejecutivos: [], trxMode: 'WITH_TRX' };
-                AppState.ejecSort = { key: null, dir: 'desc', type: 'number' };
                 AppState.selectedEjecKey = null;
                 document.getElementById('ej-filter-trx').value = 'WITH_TRX';
                 populateEjecFilters();
                 renderEjecutivosTab();
             });
 
-            // Pestaña 4: Crea tu mix Vida/Salud
+            document.querySelectorAll('.ej-sort-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const sortKey = btn.dataset.sortKey;
+                    const sortType = btn.dataset.sortType || 'number';
+                    if (AppState.ejecSort.key === sortKey) {
+                        AppState.ejecSort.dir = AppState.ejecSort.dir === 'desc' ? 'asc' : 'desc';
+                    } else {
+                        AppState.ejecSort.key = sortKey;
+                        AppState.ejecSort.type = sortType;
+                        AppState.ejecSort.dir = sortType === 'text' ? 'asc' : 'desc';
+                    }
+                    renderEjecutivosTab();
+                });
+            });
+
             document.getElementById('mix-filter-zona').addEventListener('change', (e) => {
                 AppState.mixFilters.zona = e.target.value;
                 AppState.mixFilters.sucursal = 'ALL';
-                AppState.mixSelectedSucursal = '';
                 populateMixFilters();
                 renderMixVidaSaludTab();
             });
             document.getElementById('mix-filter-sucursal').addEventListener('change', (e) => {
                 AppState.mixFilters.sucursal = e.target.value;
-                AppState.mixSelectedSucursal = e.target.value === 'ALL' ? '' : e.target.value;
+                if (e.target.value !== 'ALL') {
+                    AppState.mixSelectedSucursal = e.target.value;
+                }
                 populateMixFilters();
                 renderMixVidaSaludTab();
             });
             document.getElementById('mix-btn-clear-filter').addEventListener('click', () => {
                 AppState.mixFilters = { zona: 'ALL', sucursal: 'ALL' };
-                AppState.mixSelectedSucursal = '';
                 populateMixFilters();
                 renderMixVidaSaludTab();
             });
+
             document.getElementById('mix-sim-sucursal-select').addEventListener('change', (e) => {
                 AppState.mixSelectedSucursal = e.target.value;
                 renderMixVidaSaludTab();
             });
 
-            const mixInputMap = [
-                { id: 'mix-input-vida', key: 'vida' },
-                { id: 'mix-input-bonif', key: 'bonif' },
-                { id: 'mix-input-fa', key: 'fa' },
-                { id: 'mix-input-egra', key: 'egra' }
-            ];
-            mixInputMap.forEach(({ id, key }) => {
-                const el = document.getElementById(id);
-                if (!el) return;
-                el.addEventListener('input', () => {
-                    AppState.mixInputs[key] = Math.max(0, Number(el.value) || 0);
+            ['vida', 'bonif', 'fa', 'egra'].forEach(field => {
+                const inputEl = document.getElementById(`mix-input-${field}`);
+                if (!inputEl) return;
+                inputEl.addEventListener('input', () => {
+                    AppState.mixInputs[field] = Math.max(0, Math.floor(Number(inputEl.value) || 0));
                     renderMixVidaSaludTab();
                 });
             });
 
             document.getElementById('mix-btn-reset-sim').addEventListener('click', () => {
                 AppState.mixInputs = { vida: 0, bonif: 0, fa: 0, egra: 0 };
-                mixInputMap.forEach(({ id }) => {
-                    const el = document.getElementById(id);
-                    if (el) el.value = '0';
+                ['vida', 'bonif', 'fa', 'egra'].forEach(field => {
+                    const inputEl = document.getElementById(`mix-input-${field}`);
+                    if (inputEl) inputEl.value = '0';
                 });
                 renderMixVidaSaludTab();
             });
 
-            // Exportación PNG
             document.getElementById('btn-export-full-png').addEventListener('click', () => {
-                if (AppState.activeTab === 'vida-salud') {
-                    exportElementAsPng('tab-panel-vida-salud', 'Reporte_Vida_Salud');
-                } else if (AppState.activeTab === 'ejecutivos') {
-                    exportElementAsPng('tab-panel-ejecutivos', 'Reporte_Detalle_Ejecutivos');
-                } else if (AppState.activeTab === 'mix-vida-salud') {
-                    exportElementAsPng('tab-panel-mix-vida-salud', 'Reporte_Crea_Tu_Mix_Vida_Salud');
-                } else {
-                    exportElementAsPng('tab-panel-cuadro', 'Reporte_Panel_Integral');
-                }
+                const activePanelId = {
+                    'cuadro': 'tab-panel-cuadro',
+                    'vida-salud': 'tab-panel-vida-salud',
+                    'ejecutivos': 'tab-panel-ejecutivos',
+                    'mix-vida-salud': 'tab-panel-mix-vida-salud'
+                }[AppState.activeTab] || 'tab-panel-cuadro';
+                const panelEl = document.getElementById(activePanelId);
+                exportElementToPng(panelEl, `Reporte_${AppState.activeTab}`);
             });
 
-            document.getElementById('btn-export-cm-zonas-png').addEventListener('click', () => exportElementAsPng('section-cm-zonas', 'Tabla_Panel_Zonas'));
-            document.getElementById('btn-export-cm-suc-png').addEventListener('click', () => exportElementAsPng('section-cm-sucursal', 'Tabla_Panel_Sucursal'));
-            document.getElementById('btn-export-vs-zonas-png').addEventListener('click', () => exportElementAsPng('section-vs-zonas', 'Tabla_Vida_Salud_Zonas'));
-            document.getElementById('btn-export-vs-suc-png').addEventListener('click', () => exportElementAsPng('section-vs-sucursal', 'Tabla_Vida_Salud_Sucursal'));
-            document.getElementById('btn-export-ej-png').addEventListener('click', () => exportElementAsPng('section-detalle-ej', 'Tabla_Detalle_Ejecutivos'));
-            document.getElementById('btn-export-mix-tabla-png').addEventListener('click', () => exportElementAsPng('section-mix-calculadora-sucursal', 'Tabla_Crea_Tu_Mix_Vida_Salud'));
-
-            // Modo claro / oscuro
-            document.getElementById('btn-theme-toggle').addEventListener('click', () => {
-                const html = document.documentElement;
-                html.classList.toggle('dark');
-                localStorage.setItem('seguros_theme', html.classList.contains('dark') ? 'dark' : 'light');
+            document.getElementById('btn-export-cm-zonas-png').addEventListener('click', () => {
+                exportElementToPng(document.getElementById('section-cm-zonas'), 'Detalle_Seguros_Zonas');
+            });
+            document.getElementById('btn-export-cm-suc-png').addEventListener('click', () => {
+                exportElementToPng(document.getElementById('section-cm-sucursal'), 'Detalle_Seguros_Sucursal');
+            });
+            document.getElementById('btn-export-vs-zonas-png').addEventListener('click', () => {
+                exportElementToPng(document.getElementById('section-vs-zonas'), 'Detalle_VASALUD_Zonas');
+            });
+            document.getElementById('btn-export-vs-suc-png').addEventListener('click', () => {
+                exportElementToPng(document.getElementById('section-vs-sucursal'), 'Detalle_VASALUD_Sucursal');
+            });
+            document.getElementById('btn-export-ej-png').addEventListener('click', () => {
+                exportElementToPng(document.getElementById('section-detalle-ej'), 'Detalle_Ejecutivos');
+            });
+            document.getElementById('btn-export-mix-tabla-png').addEventListener('click', () => {
+                exportElementToPng(document.getElementById('section-mix-calculadora-sucursal'), 'Calculadora_Por_Sucursal');
             });
 
-            if (localStorage.getItem('seguros_theme') === 'dark') {
-                document.documentElement.classList.add('dark');
-            }
-
-            // Conexión automática inicial a Google Sheets
-            syncFromGoogleSheet({ silentToast: false });
             startAutoRefreshTimer();
-        });
+            syncFromGoogleSheet({ silentToast: true });
+        }
+
+        document.addEventListener('DOMContentLoaded', initApp);
 </script>
 </body>
 </html>
