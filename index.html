@@ -352,41 +352,11 @@
             </section>
         </main>
 
-        <!-- 2..5. CONTENEDORES SECUNDARIOS -->
-        <main id="tab-panel-captacion" class="hidden space-y-4">
-            <div class="bg-white dark:bg-slate-900 rounded-lg p-6 border border-slate-200 dark:border-slate-800">
-                <h1 id="cap-header-title" class="text-xl font-bold">Captación Sucursal/Zona</h1>
-                <p id="cap-header-zona-info" class="text-sm text-slate-500">Zona: TODAS</p>
-                <div id="cap-zonas-tbody" class="hidden"></div>
-                <div id="cap-suc-tbody" class="hidden"></div>
-            </div>
-        </main>
-
-        <main id="dashboard-main-container" class="hidden space-y-4">
-            <div class="bg-white dark:bg-slate-900 rounded-lg p-6 border border-slate-200 dark:border-slate-800">
-                <h1 id="header-supervisor-title" class="text-xl font-bold">Detalle Supervisor/Vendedor</h1>
-                <p id="header-zona-sucursal" class="text-sm text-slate-500">Zona: TODAS | Sucursal: TODAS</p>
-                <div id="sup-table-tbody" class="hidden"></div>
-                <div id="avi-table-tbody" class="hidden"></div>
-            </div>
-        </main>
-
-        <main id="tab-panel-vendedores-cero" class="hidden space-y-4">
-            <div class="bg-white dark:bg-slate-900 rounded-lg p-6 border border-slate-200 dark:border-slate-800">
-                <h1 class="text-xl font-bold">Detalle Vendedores en 0</h1>
-                <p id="cero-header-zona-sucursal" class="text-sm text-slate-500">Zona: TODAS | Sucursal: TODAS</p>
-                <div id="cero-table-tbody" class="hidden"></div>
-            </div>
-        </main>
-
-        <main id="tab-panel-cumplimiento-supervisor" class="hidden space-y-4">
-            <div class="bg-white dark:bg-slate-900 rounded-lg p-6 border border-slate-200 dark:border-slate-800">
-                <h1 id="cxs-header-title" class="text-xl font-bold">Cumplimiento X Supervisor</h1>
-                <p id="cxs-header-zona-sucursal" class="text-sm text-slate-500">Zona: TODAS | Sucursal: TODAS</p>
-                <div id="cxs-captas-tbody" class="hidden"></div>
-                <div id="cxs-avsav-tbody" class="hidden"></div>
-            </div>
-        </main>
+        <!-- 2..5. PANELES DINÁMICOS -->
+        <main id="tab-panel-captacion" class="hidden space-y-4"></main>
+        <main id="dashboard-main-container" class="hidden space-y-4"></main>
+        <main id="tab-panel-vendedores-cero" class="hidden space-y-4"></main>
+        <main id="tab-panel-cumplimiento-supervisor" class="hidden space-y-4"></main>
 
         <footer class="text-center text-xs text-slate-400 dark:text-slate-500 pt-1 pb-2">
             Pulso Diario • Fuente: <span id="footer-file-name">-</span>
@@ -493,9 +463,13 @@
             activeTab: 'av-sav',
             hasAnyData: false,
             avSavRows: [],
+            captacionRows: [],
+            vendedoresRows: [],
+            aviViRows: [],
             avZonaFilter: 'ALL',
             avSelectedZona: '',
             avSelectedSucursal: '',
+            supFilter: 'ALL',
             avZonasSort: { key: 'cumpl', dir: 'desc' },
             avSucSort: { key: 'cumpl', dir: 'desc' }
         };
@@ -508,6 +482,14 @@
             toast.textContent = message;
             container.appendChild(toast);
             setTimeout(() => toast.remove(), 4000);
+        }
+
+        function renderActiveTab() {
+            if (AppState.activeTab === 'av-sav') return renderAvSavTab();
+            if (AppState.activeTab === 'captacion') return renderCaptacionTab();
+            if (AppState.activeTab === 'supervisor') return renderSupervisorTab();
+            if (AppState.activeTab === 'vendedores-cero') return renderVendedoresCeroTab();
+            if (AppState.activeTab === 'cumplimiento-supervisor') return renderCumplimientoSupervisorTab();
         }
 
         function switchTab(tabName) {
@@ -529,6 +511,7 @@
                     ? 'tab-switch-btn px-4 py-2.5 rounded-t-lg text-xs sm:text-sm font-bold bg-[#0b2545] text-white'
                     : 'tab-switch-btn px-4 py-2.5 rounded-t-lg text-xs sm:text-sm font-bold bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700';
             });
+            if (AppState.hasAnyData) renderActiveTab();
         }
 
         function findSheetByCandidates(workbook, candidates) {
@@ -538,6 +521,17 @@
                 if (match) return match;
             }
             return null;
+        }
+
+        function sheetToMatrix(workbook, candidates) {
+            const name = findSheetByCandidates(workbook, candidates);
+            if (!name || !workbook.Sheets[name]) return [];
+            return XLSX.utils.sheet_to_json(workbook.Sheets[name], {
+                header: 1,
+                raw: true,
+                defval: '',
+                blankrows: false
+            });
         }
 
         function parseAvSavSheet(worksheet) {
@@ -550,19 +544,19 @@
                 const row = matrix[r];
                 if (!Array.isArray(row) || row.every(c => String(c ?? '').trim() === '')) continue;
 
-                const rawSuc = String(row[3] ?? '').trim();
+                const rawSuc = String(row[3] ?? '').trim(); // Columna D
                 if (!rawSuc) continue;
                 const upperSuc = rawSuc.replace(/\s+/g, ' ').trim().toUpperCase();
                 if (upperSuc === 'SUCURSAL') continue;
 
                 const isZonaOrTotal = ZONA_AND_TOTAL_SET.has(upperSuc) || upperSuc.startsWith('TOTAL');
                 const zona = isZonaOrTotal ? (upperSuc.startsWith('TOTAL') ? 'TOTAL' : upperSuc) : resolveZonaForSucursal(upperSuc);
-                const ventaTotal = parseNumberFlexible(row[4]);
-                const metaAcum = parseNumberFlexible(row[6]);
-                const trxTotales = parseNumberFlexible(row[5]);
-                const derivados = parseNumberFlexible(row[26]);
-                const pctEnCero = parsePctCell(row[16]);
-                const tasaCol70 = parsePctCell(row[68]); // Columna 70 (índice 69)
+                const ventaTotal = parseNumberFlexible(row[4]); // Columna E
+                const trxTotales = parseNumberFlexible(row[5]); // Columna F
+                const metaAcum = parseNumberFlexible(row[6]);   // Columna G
+                const pctEnCero = parsePctCell(row[16]);        // Columna Q
+                const derivados = parseNumberFlexible(row[26]); // Columna AA
+                const tasaCol70 = parsePctCell(row[69]);        // Columna 70 (índice 69)
 
                 items.push({
                     sucursal: upperSuc,
@@ -571,7 +565,7 @@
                     ventaTotal,
                     avSav: ventaTotal,
                     metaAcum,
-                    cumpl: metaAcum > 0 ? (ventaTotal / metaAcum) * 100 : parsePctCell(row[10]),
+                    cumpl: metaAcum > 0 ? (ventaTotal / metaAcum) * 100 : parsePctCell(row[9]),
                     trxTotales,
                     derivados,
                     pctEnCero,
@@ -579,6 +573,67 @@
                 });
             }
             return items;
+        }
+
+        function parseCaptacionSheet(matrix) {
+            const rows = [];
+            for (const row of matrix) {
+                const sucursal = String(row[3] ?? row[4] ?? '').trim().toUpperCase();
+                if (!sucursal || sucursal === 'SUCURSAL' || ZONA_AND_TOTAL_SET.has(sucursal)) continue;
+                const venta = parseNumberFlexible(row[4] ?? row[5]);
+                const trx = parseNumberFlexible(row[5] ?? row[6]);
+                const meta = parseNumberFlexible(row[6] ?? row[7]);
+                if (!venta && !meta && !trx) continue;
+                rows.push({
+                    sucursal,
+                    zona: resolveZonaForSucursal(sucursal, row[2] ?? row[3]),
+                    venta,
+                    meta,
+                    cumpl: meta > 0 ? (venta / meta) * 100 : parsePctCell(row[9]),
+                    trx
+                });
+            }
+            return rows;
+        }
+
+        function parseVendedoresSheet(matrix) {
+            const rows = [];
+            for (const row of matrix) {
+                const vendedor = String(row[0] ?? row[1] ?? '').trim();
+                const sucursal = String(row[2] ?? row[3] ?? '').trim().toUpperCase();
+                if (!vendedor || normalizeText(vendedor).includes('vendedor') || normalizeText(vendedor).includes('total')) continue;
+                const supervisor = String(row[1] ?? row[4] ?? 'SIN SUPERVISOR').trim() || 'SIN SUPERVISOR';
+                const venta = parseNumberFlexible(row[4] ?? row[5] ?? row[6]);
+                const trx = parseNumberFlexible(row[5] ?? row[6] ?? row[9]);
+                const meta = parseNumberFlexible(row[6] ?? row[7] ?? row[8]);
+                rows.push({
+                    vendedor,
+                    supervisor,
+                    sucursal: sucursal || 'SIN SUCURSAL',
+                    zona: resolveZonaForSucursal(sucursal, row[3]),
+                    venta,
+                    meta,
+                    trx
+                });
+            }
+            return rows;
+        }
+
+        function parseAviViSheet(matrix) {
+            const rows = [];
+            for (const row of matrix) {
+                const nombre = String(row[0] ?? row[1] ?? '').trim();
+                if (!nombre || normalizeText(nombre).startsWith('total')) continue;
+                const sucursal = String(row[2] ?? '').trim().toUpperCase();
+                rows.push({
+                    nombre,
+                    sucursal: sucursal || 'SIN SUCURSAL',
+                    zona: resolveZonaForSucursal(sucursal, row[3]),
+                    monto: parseNumberFlexible(row[4] ?? row[5]),
+                    cantidad: parseNumberFlexible(row[6] ?? row[3])
+                });
+            }
+            return rows;
         }
 
         function sortItems(list, sortCfg, stringKeys = []) {
@@ -775,6 +830,173 @@
             renderTop5('av-top5-tasa-pct', byTasa, r => formatPct(r.tasaCol70), r => `Zona: ${r.zona} | Derivados: ${formatCLP(r.derivados)}`);
         }
 
+        function renderCaptacionTab() {
+            const panel = document.getElementById('tab-panel-captacion');
+            if (!panel) return;
+            const rows = AppState.captacionRows.filter(r =>
+                AppState.avZonaFilter === 'ALL' || r.zona === AppState.avZonaFilter
+            );
+            const totVenta = rows.reduce((a, b) => a + b.venta, 0);
+            const totMeta = rows.reduce((a, b) => a + b.meta, 0);
+            const totTrx = rows.reduce((a, b) => a + b.trx, 0);
+            const cumpl = totMeta > 0 ? (totVenta / totMeta) * 100 : 0;
+
+            panel.innerHTML = `
+                <section class="rounded-xl bg-[#0b2545] text-white p-5 shadow-md">
+                    <h1 class="text-xl font-extrabold">Captación Sucursal/Zona</h1>
+                    <p class="text-xs text-blue-100/85">Zona: ${escapeHtml(AppState.avZonaFilter === 'ALL' ? 'TODAS' : AppState.avZonaFilter)} • ${rows.length} registros</p>
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-2.5 mt-4">
+                        <div class="bg-[#163661] rounded-lg p-3 text-center"><div class="text-[11px]">Venta</div><div class="text-base font-extrabold tabular-nums">${formatCLP(totVenta)}</div></div>
+                        <div class="bg-[#163661] rounded-lg p-3 text-center"><div class="text-[11px]">Meta</div><div class="text-base font-extrabold tabular-nums">${formatCLP(totMeta)}</div></div>
+                        <div class="bg-[#163661] rounded-lg p-3 text-center"><div class="text-[11px]">Cumplimiento</div><div class="text-base font-extrabold text-emerald-300 tabular-nums">${formatPct(cumpl)}</div></div>
+                        <div class="bg-[#163661] rounded-lg p-3 text-center"><div class="text-[11px]">TRX</div><div class="text-base font-extrabold tabular-nums">${formatInt(totTrx)}</div></div>
+                    </div>
+                </section>
+                <section class="bg-white dark:bg-slate-900 rounded-lg border-2 border-slate-300 dark:border-slate-700 overflow-x-auto">
+                    <table class="dash-table w-full border-collapse text-xs">
+                        <thead><tr class="bg-[#0b2545] text-white">
+                            <th class="py-2.5 px-3 text-left">Sucursal</th><th class="py-2.5 px-3">Zona</th>
+                            <th class="py-2.5 px-3">Venta</th><th class="py-2.5 px-3">Meta</th>
+                            <th class="py-2.5 px-3">Cumpl.</th><th class="py-2.5 px-3">TRX</th>
+                        </tr></thead>
+                        <tbody>${rows.length ? rows.map(r => `
+                            <tr>
+                                <td class="py-2 px-3 font-bold">${escapeHtml(r.sucursal)}</td>
+                                <td class="py-2 px-3 text-center">${escapeHtml(r.zona)}</td>
+                                <td class="py-2 px-3 text-center tabular-nums">${formatCLP(r.venta)}</td>
+                                <td class="py-2 px-3 text-center tabular-nums">${formatCLP(r.meta)}</td>
+                                <td class="py-2 px-3 text-center tabular-nums font-bold">${formatPct(r.cumpl)}</td>
+                                <td class="py-2 px-3 text-center tabular-nums">${formatInt(r.trx)}</td>
+                            </tr>`).join('') : '<tr><td colspan="6" class="py-6 text-center text-slate-400">Sin datos en Gestión Tarjetas (Salón)</td></tr>'}
+                        </tbody>
+                    </table>
+                </section>
+            `;
+        }
+
+        function renderSupervisorTab() {
+            const panel = document.getElementById('dashboard-main-container');
+            if (!panel) return;
+            const rows = AppState.vendedoresRows.filter(r =>
+                (AppState.avZonaFilter === 'ALL' || r.zona === AppState.avZonaFilter) &&
+                (AppState.supFilter === 'ALL' || r.supervisor === AppState.supFilter)
+            );
+            const supervisors = ['ALL', ...new Set(AppState.vendedoresRows.map(r => r.supervisor))];
+
+            panel.innerHTML = `
+                <section class="bg-white dark:bg-slate-900 rounded-lg p-4 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h1 class="text-lg font-extrabold text-[#0b2545] dark:text-white">Detalle Supervisor/Vendedor</h1>
+                        <p class="text-xs text-slate-500">${rows.length} vendedores</p>
+                    </div>
+                    <select id="sup-filter-select" class="rounded-md border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs font-semibold">
+                        ${supervisors.map(s => `<option value="${escapeHtml(s)}" ${AppState.supFilter === s ? 'selected' : ''}>${s === 'ALL' ? 'Todos los supervisores' : escapeHtml(s)}</option>`).join('')}
+                    </select>
+                </section>
+                <section class="bg-white dark:bg-slate-900 rounded-lg border-2 border-slate-300 dark:border-slate-700 overflow-x-auto">
+                    <table class="dash-table w-full border-collapse text-xs">
+                        <thead><tr class="bg-[#0b2545] text-white">
+                            <th class="py-2.5 px-3 text-left">Vendedor</th><th class="py-2.5 px-3 text-left">Supervisor</th>
+                            <th class="py-2.5 px-3">Sucursal</th><th class="py-2.5 px-3">Venta</th>
+                            <th class="py-2.5 px-3">Meta</th><th class="py-2.5 px-3">TRX</th>
+                        </tr></thead>
+                        <tbody>${rows.length ? rows.map(r => `
+                            <tr>
+                                <td class="py-2 px-3 font-semibold">${escapeHtml(r.vendedor)}</td>
+                                <td class="py-2 px-3">${escapeHtml(r.supervisor)}</td>
+                                <td class="py-2 px-3 text-center">${escapeHtml(r.sucursal)}</td>
+                                <td class="py-2 px-3 text-center tabular-nums">${formatCLP(r.venta)}</td>
+                                <td class="py-2 px-3 text-center tabular-nums">${formatCLP(r.meta)}</td>
+                                <td class="py-2 px-3 text-center tabular-nums">${formatInt(r.trx)}</td>
+                            </tr>`).join('') : '<tr><td colspan="6" class="py-6 text-center text-slate-400">Sin datos en Vendedores Salón</td></tr>'}
+                        </tbody>
+                    </table>
+                </section>
+            `;
+            panel.querySelector('#sup-filter-select')?.addEventListener('change', e => {
+                AppState.supFilter = e.target.value;
+                renderSupervisorTab();
+            });
+        }
+
+        function renderVendedoresCeroTab() {
+            const panel = document.getElementById('tab-panel-vendedores-cero');
+            if (!panel) return;
+            const rows = AppState.vendedoresRows.filter(r =>
+                (AppState.avZonaFilter === 'ALL' || r.zona === AppState.avZonaFilter) &&
+                Number(r.venta) === 0 && Number(r.trx) === 0
+            );
+            panel.innerHTML = `
+                <section class="bg-white dark:bg-slate-900 rounded-lg p-4 border border-slate-200 dark:border-slate-800">
+                    <h1 class="text-lg font-extrabold text-[#0b2545] dark:text-white">Detalle Vendedores en 0</h1>
+                    <p class="text-xs text-slate-500">${rows.length} vendedores sin venta ni TRX</p>
+                </section>
+                <section class="bg-white dark:bg-slate-900 rounded-lg border-2 border-slate-300 dark:border-slate-700 overflow-x-auto">
+                    <table class="dash-table w-full border-collapse text-xs">
+                        <thead><tr class="bg-[#0b2545] text-white">
+                            <th class="py-2.5 px-3 text-left">Vendedor</th><th class="py-2.5 px-3 text-left">Supervisor</th>
+                            <th class="py-2.5 px-3">Sucursal</th><th class="py-2.5 px-3">Zona</th>
+                        </tr></thead>
+                        <tbody>${rows.length ? rows.map(r => `
+                            <tr>
+                                <td class="py-2 px-3 font-semibold">${escapeHtml(r.vendedor)}</td>
+                                <td class="py-2 px-3">${escapeHtml(r.supervisor)}</td>
+                                <td class="py-2 px-3 text-center">${escapeHtml(r.sucursal)}</td>
+                                <td class="py-2 px-3 text-center">${escapeHtml(r.zona)}</td>
+                            </tr>`).join('') : '<tr><td colspan="4" class="py-6 text-center text-slate-400">No hay vendedores en 0 para el filtro actual</td></tr>'}
+                        </tbody>
+                    </table>
+                </section>
+            `;
+        }
+
+        function renderCumplimientoSupervisorTab() {
+            const panel = document.getElementById('tab-panel-cumplimiento-supervisor');
+            if (!panel) return;
+            const map = new Map();
+            AppState.vendedoresRows
+                .filter(r => AppState.avZonaFilter === 'ALL' || r.zona === AppState.avZonaFilter)
+                .forEach(r => {
+                    if (!map.has(r.supervisor)) {
+                        map.set(r.supervisor, { supervisor: r.supervisor, vendedores: 0, venta: 0, meta: 0, trx: 0 });
+                    }
+                    const item = map.get(r.supervisor);
+                    item.vendedores += 1;
+                    item.venta += r.venta;
+                    item.meta += r.meta;
+                    item.trx += r.trx;
+                });
+            const rows = Array.from(map.values()).sort((a, b) => b.venta - a.venta);
+
+            panel.innerHTML = `
+                <section class="bg-white dark:bg-slate-900 rounded-lg p-4 border border-slate-200 dark:border-slate-800">
+                    <h1 class="text-lg font-extrabold text-[#0b2545] dark:text-white">Cumplimiento X Supervisor</h1>
+                    <p class="text-xs text-slate-500">${rows.length} supervisores</p>
+                </section>
+                <section class="bg-white dark:bg-slate-900 rounded-lg border-2 border-slate-300 dark:border-slate-700 overflow-x-auto">
+                    <table class="dash-table w-full border-collapse text-xs">
+                        <thead><tr class="bg-[#0b2545] text-white">
+                            <th class="py-2.5 px-3 text-left">Supervisor</th><th class="py-2.5 px-3">Vendedores</th>
+                            <th class="py-2.5 px-3">Venta</th><th class="py-2.5 px-3">Meta</th>
+                            <th class="py-2.5 px-3">Cumpl.</th><th class="py-2.5 px-3">TRX</th>
+                        </tr></thead>
+                        <tbody>${rows.length ? rows.map(r => {
+                            const cumpl = r.meta > 0 ? (r.venta / r.meta) * 100 : 0;
+                            return `<tr>
+                                <td class="py-2 px-3 font-bold">${escapeHtml(r.supervisor)}</td>
+                                <td class="py-2 px-3 text-center tabular-nums">${formatInt(r.vendedores)}</td>
+                                <td class="py-2 px-3 text-center tabular-nums">${formatCLP(r.venta)}</td>
+                                <td class="py-2 px-3 text-center tabular-nums">${formatCLP(r.meta)}</td>
+                                <td class="py-2 px-3 text-center tabular-nums font-bold">${formatPct(cumpl)}</td>
+                                <td class="py-2 px-3 text-center tabular-nums">${formatInt(r.trx)}</td>
+                            </tr>`;
+                        }).join('') : '<tr><td colspan="6" class="py-6 text-center text-slate-400">Sin datos de supervisores</td></tr>'}
+                        </tbody>
+                    </table>
+                </section>
+            `;
+        }
+
         async function syncFromGoogleSheet() {
             if (GoogleSheetConfig.isSyncing) return;
             GoogleSheetConfig.isSyncing = true;
@@ -788,6 +1010,9 @@
                 const wb = XLSX.read(new Uint8Array(buf), { type: 'array' });
                 const avSheet = findSheetByCandidates(wb, [GoogleSheetConfig.sheetNames.avSav, 'gestion pfin']);
                 AppState.avSavRows = avSheet ? parseAvSavSheet(wb.Sheets[avSheet]) : [];
+                AppState.captacionRows = parseCaptacionSheet(sheetToMatrix(wb, [GoogleSheetConfig.sheetNames.tarjetas, 'tarjetas']));
+                AppState.vendedoresRows = parseVendedoresSheet(sheetToMatrix(wb, [GoogleSheetConfig.sheetNames.vendedores, 'vendedores']));
+                AppState.aviViRows = parseAviViSheet(sheetToMatrix(wb, [GoogleSheetConfig.sheetNames.aviViCajero, 'avi']));
                 AppState.hasAnyData = AppState.avSavRows.length > 0;
                 if (!AppState.hasAnyData) throw new Error('No se encontraron filas en Gestión PFIN (Salón).');
 
@@ -800,7 +1025,7 @@
                 document.getElementById('btn-export-full-pdf').disabled = false;
                 document.getElementById('btn-export-full-png').disabled = false;
                 if (errorBox) errorBox.classList.add('hidden');
-                renderAvSavTab();
+                renderActiveTab();
                 notifyUser(`Sincronizado (${stamp})`, 'success');
             } catch (err) {
                 if (errorText && errorBox) {
@@ -864,14 +1089,14 @@
             document.getElementById('av-filter-zona').addEventListener('change', e => {
                 AppState.avZonaFilter = e.target.value;
                 AppState.avSelectedZona = '';
-                renderAvSavTab();
+                renderActiveTab();
             });
             document.getElementById('av-btn-clear-filter').addEventListener('click', () => {
                 AppState.avZonaFilter = 'ALL';
                 AppState.avSelectedZona = '';
                 AppState.avSelectedSucursal = '';
                 document.getElementById('av-filter-zona').value = 'ALL';
-                renderAvSavTab();
+                renderActiveTab();
             });
 
             document.getElementById('av-zonas-sort-key').addEventListener('change', e => {
