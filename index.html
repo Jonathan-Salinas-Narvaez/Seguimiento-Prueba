@@ -1827,7 +1827,8 @@
                 tarjetas: 'Gestión Tarjetas (Salón)',
                 vendedores: 'Vendedores Salón',
                 aviViCajero: 'AVI-VI-Cajero',
-                metas: 'Metas'
+                metas: 'Metas',
+                tasa: 'Tasa'
             },
             startRowAvSav: 15,
             startRowTarjetas: 14,
@@ -2006,6 +2007,7 @@
 
             avSavWorksheet: null,
             avSavRows: [],
+            tasaData: { bySucursal: new Map(), byZona: new Map(), totalGeneral: null },
             avZonaFilter: 'ALL',
             avSelectedZona: '',
             avSelectedSucursal: '',
@@ -2513,7 +2515,8 @@
                 { key: 'tarjetas', name: GoogleSheetConfig.sheetNames.tarjetas },
                 { key: 'vendedores', name: GoogleSheetConfig.sheetNames.vendedores },
                 { key: 'aviViCajero', name: GoogleSheetConfig.sheetNames.aviViCajero },
-                { key: 'metas', name: GoogleSheetConfig.sheetNames.metas }
+                { key: 'metas', name: GoogleSheetConfig.sheetNames.metas },
+                { key: 'tasa', name: GoogleSheetConfig.sheetNames.tasa }
             ];
 
             let loadedAny = false;
@@ -2646,6 +2649,118 @@
                 }
             }
             return fallbackIdx;
+        }
+
+        /* =========================================================================
+           PARSER HOJA "Tasa" (BÚSQUEDA POR ZONA, TOTAL GENERAL Y SUCURSAL)
+           ========================================================================= */
+        function parseTasaSheet(worksheet) {
+            const result = { bySucursal: new Map(), byZona: new Map(), totalGeneral: null };
+            if (!worksheet) return result;
+
+            const matrix = XLSX.utils.sheet_to_json(worksheet, { header: 1, raw: true, defval: '', blankrows: true });
+            if (!matrix || matrix.length === 0) return result;
+
+            // Detectar fila de encabezados si existe
+            let headerRowIdx = -1;
+            let idxLabel = -1;
+            let idxTasa = -1;
+
+            for (let r = 0; r < Math.min(matrix.length, 15); r++) {
+                const rowNorm = (matrix[r] || []).map(c => normalizeText(c));
+                const foundLabel = rowNorm.findIndex(c =>
+                    c === 'sucursal' || c === 'zona' || c === 'nombre' || c === 'tienda' ||
+                    c.includes('sucursal') || c.includes('etiquetas de fila') || c.includes('row labels')
+                );
+                const foundTasa = rowNorm.findIndex(c =>
+                    c === '%tasa' || c === '% tasa' || c === 'tasa' || c === 'tasa %' || c.includes('tasa')
+                );
+                if (foundLabel !== -1 && foundTasa !== -1) {
+                    headerRowIdx = r;
+                    idxLabel = foundLabel;
+                    idxTasa = foundTasa;
+                    break;
+                }
+            }
+
+            const startRow = headerRowIdx !== -1 ? headerRowIdx + 1 : 0;
+
+            for (let r = startRow; r < matrix.length; r++) {
+                const row = matrix[r];
+                if (!Array.isArray(row) || row.every(c => String(c ?? '').trim() === '')) continue;
+
+                let rawLabel = '';
+                let rawTasa = null;
+
+                if (idxLabel !== -1 && idxTasa !== -1) {
+                    rawLabel = String(row[idxLabel] ?? '').trim();
+                    rawTasa = row[idxTasa];
+                } else {
+                    // Respaldo genérico: primera celda con texto y última/siguiente celda numérica
+                    const labelCol = row.findIndex(c => String(c ?? '').trim() !== '' && Number.isNaN(Number(String(c).replace(/[$%.,\s]/g, ''))));
+                    if (labelCol !== -1) {
+                        rawLabel = String(row[labelCol] ?? '').trim();
+                        for (let c = labelCol + 1; c < row.length; c++) {
+                            if (row[c] !== '' && row[c] !== null && row[c] !== undefined) {
+                                rawTasa = row[c];
+                                break;
+                            }
+                        }
+                    }
+                }
+
+                if (!rawLabel || rawTasa === null || rawTasa === undefined || String(rawTasa).trim() === '') continue;
+
+                const normLabel = normalizeText(rawLabel);
+                if (normLabel === 'sucursal' || normLabel === 'zona' || normLabel === 'etiquetas de fila' || normLabel === 'row labels') continue;
+
+                const tasaVal = parsePctCell(rawTasa);
+
+                if (normLabel.includes('total general') || normLabel === 'total') {
+                    result.totalGeneral = tasaVal;
+                    continue;
+                }
+
+                const cleanUpper = rawLabel.replace(/^total\s+/i, '').replace(/\s+/g, ' ').trim().toUpperCase();
+                if (ZONA_ONLY_SET.has(cleanUpper)) {
+                    result.byZona.set(cleanUpper, tasaVal);
+                    // También guardar por si la fila dice exactamente "TOTAL NORTE" etc.
+                    result.byZona.set(normalizeText(cleanUpper), tasaVal);
+                } else {
+                    const normSuc = normalizeText(rawLabel);
+                    result.bySucursal.set(cleanUpper, tasaVal);
+                    result.bySucursal.set(normSuc, tasaVal);
+                }
+            }
+
+            return result;
+        }
+
+        function lookupTasaForSucursal(sucursalName, fallbackValue = 0) {
+            const map = AppState.tasaData && AppState.tasaData.bySucursal;
+            if (!map || map.size === 0) return fallbackValue;
+            const upper = String(sucursalName ?? '').replace(/\s+/g, ' ').trim().toUpperCase();
+            if (map.has(upper)) return map.get(upper);
+            const norm = normalizeText(sucursalName);
+            if (map.has(norm)) return map.get(norm);
+            return fallbackValue;
+        }
+
+        function lookupTasaForZona(zonaName, fallbackValue = 0) {
+            const map = AppState.tasaData && AppState.tasaData.byZona;
+            if (!map || map.size === 0) return fallbackValue;
+            const upper = String(zonaName ?? '').replace(/^total\s+/i, '').replace(/\s+/g, ' ').trim().toUpperCase();
+            if (map.has(upper)) return map.get(upper);
+            const norm = normalizeText(upper);
+            if (map.has(norm)) return map.get(norm);
+            return fallbackValue;
+        }
+
+        function lookupTasaTotalGeneral(fallbackValue = 0) {
+            if (AppState.tasaData && AppState.tasaData.totalGeneral !== null && AppState.tasaData.totalGeneral !== undefined) {
+                return AppState.tasaData.totalGeneral;
+            }
+            return fallbackValue;
         }
 
         /* =========================================================================
@@ -3262,6 +3377,7 @@
             const supSheetKey = findSheetByCandidates(workbook, [GoogleSheetConfig.sheetNames.vendedores, 'vendedores salon', 'vendedores', 'avi-vi-cajero']);
             const aviViSheetKey = findSheetByCandidates(workbook, [GoogleSheetConfig.sheetNames.aviViCajero, 'avi-vi-cajero', 'avi vi cajero', 'vendedores salon']);
             const metasSheetKey = findSheetByCandidates(workbook, [GoogleSheetConfig.sheetNames.metas, 'metas', 'meta']);
+            const tasaSheetKey = findSheetByCandidates(workbook, [GoogleSheetConfig.sheetNames.tasa, 'tasa']);
 
             const c4SheetKey = gestionAvSavKey || avSheetKey;
             AppState.celdaC3GestionAvSav = gestionAvSavKey ? extractCellByRef(workbook.Sheets[gestionAvSavKey], 'C3', 2, 2) : '';
@@ -3273,6 +3389,7 @@
             const supParsed = supSheetKey ? parseVendorsSheet(workbook.Sheets[supSheetKey]) : null;
             const cxsAviRows = aviViSheetKey ? parseAviViCajeroFromRow4(workbook.Sheets[aviViSheetKey]) : [];
             const cxsMetasMap = metasSheetKey ? parseMetasFromRow1(workbook.Sheets[metasSheetKey]) : new Map();
+            AppState.tasaData = tasaSheetKey ? parseTasaSheet(workbook.Sheets[tasaSheetKey]) : { bySucursal: new Map(), byZona: new Map(), totalGeneral: null };
 
             if (avRows.length === 0 && capRows.length === 0 && (!supParsed || supParsed.parsedRecords.length === 0) && cxsAviRows.length === 0) {
                 const msg = `No se encontraron datos válidos en las hojas esperadas. Hojas disponibles: [${workbook.SheetNames.join(', ')}]`;
@@ -3441,14 +3558,15 @@
                 if (agg.count === 0 && !ZONA_ONLY_SET.has(z)) return;
                 const sheetZ = sheetZonaRows.find(sz => sz.zona === z);
                 const cumpl = calcCumplimientoPct(agg.ventaTotal, agg.metaAcum, sheetZ ? sheetZ.cumpMes : (agg.count > 0 ? agg.cumpMesSum / agg.count : 0));
-                const tasa = agg.count > 0 ? (agg.tasaCol70Sum / agg.count) : 0;
+                const tasaFallback = agg.count > 0 ? (agg.tasaCol70Sum / agg.count) : 0;
+                const tasa = lookupTasaForZona(z, tasaFallback);
                 const pctEnCero = agg.count > 0 ? (agg.pctEnCeroSum / agg.count) : 0;
                 zonasList.push({ ...agg, cumpl, tasa, pctEnCero });
             });
 
             const branchesWithTasa = branches.map(b => ({
                 ...b,
-                tasa: b.tasaCol70,
+                tasa: lookupTasaForSucursal(b.sucursal, b.tasaCol70),
                 cumpl: calcCumplimientoPct(b.ventaTotal, b.metaAcum, b.cumpMes)
             }));
 
@@ -3478,7 +3596,9 @@
             const totalCumpl = (isUnfilteredAll && sheetTotalRow && sheetTotalRow.cumpMes > 0)
                 ? sheetTotalRow.cumpMes
                 : calcCumplimientoPct(sumVenta, sumMeta, 0);
-            const totalTasa = avgTasa;
+            const totalTasa = isUnfilteredAll
+                ? lookupTasaTotalGeneral(avgTasa)
+                : lookupTasaForZona(selectedZona || zonaFilter, avgTasa);
 
             document.getElementById('av-header-zona-info').textContent = `Zona: ${selectedZona || (zonaFilter === 'ALL' ? 'TODAS' : zonaFilter)}`;
             document.getElementById('av-header-rows-count').textContent = `${filteredBranches.length} sucursales`;
@@ -3546,7 +3666,10 @@
                 });
             });
 
-            const zAvgTasa = filteredZonas.length > 0 ? filteredZonas.reduce((a, b) => a + b.tasa, 0) / filteredZonas.length : 0;
+            const zAvgTasaFallback = filteredZonas.length > 0 ? filteredZonas.reduce((a, b) => a + b.tasa, 0) / filteredZonas.length : 0;
+            const zAvgTasa = zonaFilter === 'ALL'
+                ? lookupTasaTotalGeneral(zAvgTasaFallback)
+                : lookupTasaForZona(zonaFilter, zAvgTasaFallback);
             const zAvgCero = filteredZonas.length > 0 ? filteredZonas.reduce((a, b) => a + b.pctEnCero, 0) / filteredZonas.length : 0;
             document.getElementById('av-zonas-tfoot').innerHTML = `
                 <tr>
