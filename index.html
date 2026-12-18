@@ -2709,12 +2709,7 @@
                 ['% en cero', 'en cero'],
                 17
             );
-            const idxConOfertaAvSav = resolveColumnIndex(
-                headerRow,
-                ['con oferta av + sav', 'con oferta av+sav', 'con oferta av + sav + derivados'],
-                ['con oferta av', 'con oferta'],
-                69
-            );
+            const idxConOfertaAvSav = 69; // Columna 70 (0-based) - forzado por existir columnas duplicadas
 
             const startIdx = GoogleSheetConfig.startRowAvSav - 1;
             const items = [];
@@ -2749,7 +2744,7 @@
                     trxTotales: parseNumberFlexible(row[idxTrxTotales]),
                     derivados: parseNumberFlexible(row[idxDerivados]),
                     pctEnCero: parsePctCell(row[idxPctEnCero]),
-                    conOfertaAvSav: parseNumberFlexible(row[idxConOfertaAvSav])
+                    conOfertaAvSav: parseNumberFlexible(row.length > 69 ? row[69] : row[idxConOfertaAvSav])
                 });
             }
 
