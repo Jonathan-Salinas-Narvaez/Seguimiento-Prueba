@@ -557,12 +557,12 @@
 
                 const isZonaOrTotal = ZONA_AND_TOTAL_SET.has(upperSuc) || upperSuc.startsWith('TOTAL');
                 const zona = isZonaOrTotal ? (upperSuc.startsWith('TOTAL') ? 'TOTAL' : upperSuc) : resolveZonaForSucursal(upperSuc);
-                const ventaTotal = parseNumberFlexible(row[5]);
-                const metaAcum = parseNumberFlexible(row[7]);
-                const trxTotales = parseNumberFlexible(row[6]);
-                const derivados = parseNumberFlexible(row[27]);
-                const pctEnCero = parsePctCell(row[17]);
-                const tasaCol70 = parsePctCell(row[69]); // Columna 70 (índice 69)
+                const ventaTotal = parseNumberFlexible(row[4]);
+                const metaAcum = parseNumberFlexible(row[6]);
+                const trxTotales = parseNumberFlexible(row[5]);
+                const derivados = parseNumberFlexible(row[26]);
+                const pctEnCero = parsePctCell(row[16]);
+                const tasaCol70 = parsePctCell(row[68]); // Columna 70 (índice 69)
 
                 items.push({
                     sucursal: upperSuc,
