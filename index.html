@@ -2163,11 +2163,11 @@
             return Number(fallbackPct) || 0;
         }
 
-        function calcTasaPct(avSav, conOfertaAvSav) {
+        function calcTasaPct(trxTotales, conOfertaAvSav) {
             const oferta = Number(conOfertaAvSav) || 0;
-            const monto = Number(avSav) || 0;
+            const trx = Number(trxTotales) || 0;
             if (oferta <= 0) return 0;
-            return (monto / oferta) * 100;
+            return (trx / oferta) * 100;
         }
 
         function invertForGoalDisplay(signedDiffOrSpeed) {
@@ -2709,7 +2709,12 @@
                 ['% en cero', 'en cero'],
                 17
             );
-            const idxConOfertaAvSav = 70; // Columna 70 (0-based) - forzado por existir columnas duplicadas
+            const idxConOfertaAvSav = resolveColumnIndex(
+                headerRow,
+                ['con oferta av + sav', 'con oferta av+sav', 'con oferta av + sav + derivados'],
+                ['con oferta av', 'con oferta'],
+                69
+            );
 
             const startIdx = GoogleSheetConfig.startRowAvSav - 1;
             const items = [];
@@ -2744,7 +2749,7 @@
                     trxTotales: parseNumberFlexible(row[idxTrxTotales]),
                     derivados: parseNumberFlexible(row[idxDerivados]),
                     pctEnCero: parsePctCell(row[idxPctEnCero]),
-                    conOfertaAvSav: parseNumberFlexible(row.length > 69 ? row[69] : row[idxConOfertaAvSav])
+                    conOfertaAvSav: parseNumberFlexible(row[idxConOfertaAvSav])
                 });
             }
 
@@ -3402,7 +3407,7 @@
 
         /* =========================================================================
            1. RENDERIZADO PESTAÑA AV/SAV SUCURSAL/ZONA
-           Fórmula Tasa: (AV+SAV / Con Oferta Av + Sav) * 100
+           Fórmula Tasa: (TRX Totales / Con Oferta Av + Sav) * 100
            ========================================================================= */
         function getBranchRowsAvSav(zonaFilter) {
             return AppState.avSavRows.filter(r => {
@@ -3443,7 +3448,7 @@
             return Array.from(map.values()).map(g => ({
                 ...g,
                 cumpl: calcCumplimientoPct(g.ventaTotal, g.metaAcum, 0),
-                tasa: calcTasaPct(g.avSav, g.conOfertaAvSav),
+                tasa: calcTasaPct(g.trxTotales, g.conOfertaAvSav),
                 pctEnCero: g.count > 0 ? g.pctEnCeroSum / g.count : 0
             }));
         }
@@ -3468,7 +3473,7 @@
             const totalDerivados = filteredBranches.reduce((s, r) => s + r.derivados, 0);
             const totalConOferta = filteredBranches.reduce((s, r) => s + (r.conOfertaAvSav || 0), 0);
             const cumplGlobal = calcCumplimientoPct(totalVenta, totalMeta, 0);
-            const tasaGlobal = calcTasaPct(totalAvSav, totalConOferta);
+            const tasaGlobal = calcTasaPct(totalTrx, totalConOferta);
 
             document.getElementById('av-hdr-actual-salon').textContent = formatCLP(totalVenta);
             document.getElementById('av-hdr-meta-salon').textContent = formatCLP(totalMeta);
@@ -3487,7 +3492,7 @@
             const byCumpl = [...filteredBranches].sort((a, b) => calcCumplimientoPct(b.ventaTotal, b.metaAcum, b.cumpMes) - calcCumplimientoPct(a.ventaTotal, a.metaAcum, a.cumpMes));
             const byDeriv = [...filteredBranches].sort((a, b) => b.derivados - a.derivados);
             const byTasa = [...filteredBranches]
-                .map(r => ({ ...r, tasaCalc: calcTasaPct(r.avSav !== undefined ? r.avSav : r.ventaTotal, r.conOfertaAvSav) }))
+                .map(r => ({ ...r, tasaCalc: calcTasaPct(r.trxTotales, r.conOfertaAvSav) }))
                 .sort((a, b) => b.tasaCalc - a.tasaCalc);
 
             const k1 = byVenta[0] || null;
@@ -3497,7 +3502,7 @@
             setAvKpi('av-kpi2', k2, 'Cumpl: 0.0% | Venta: $ 0', k2 ? `Cumpl: ${formatPct(calcCumplimientoPct(k2.ventaTotal, k2.metaAcum, k2.cumpMes))} | Venta: ${formatCLP(k2.ventaTotal)}` : '');
 
             const k3 = byDeriv[0] || null;
-            setAvKpi('av-kpi3', k3, 'Derivados: $ 0 | %Tasa: 0.0%', k3 ? `Derivados: ${formatCLP(k3.derivados)} | %Tasa: ${formatPct(calcTasaPct(k3.avSav !== undefined ? k3.avSav : k3.ventaTotal, k3.conOfertaAvSav))}` : '');
+            setAvKpi('av-kpi3', k3, 'Derivados: $ 0 | %Tasa: 0.0%', k3 ? `Derivados: ${formatCLP(k3.derivados)} | %Tasa: ${formatPct(calcTasaPct(k3.trxTotales, k3.conOfertaAvSav))}` : '');
 
             const k4 = byTasa[0] || null;
             setAvKpi('av-kpi4', k4, '%Tasa: 0.0% | Derivados: $ 0', k4 ? `%Tasa: ${formatPct(k4.tasaCalc)} | Derivados: ${formatCLP(k4.derivados)}` : '');
@@ -3540,7 +3545,7 @@
             const zTotalConOf = zonasRaw.reduce((s, x) => s + x.conOfertaAvSav, 0);
             const zTotalPctCero = zonasRaw.length ? zonasRaw.reduce((s, x) => s + x.pctEnCero, 0) / zonasRaw.length : 0;
             const zCumpl = calcCumplimientoPct(zTotalVenta, zTotalMeta, 0);
-            const zTasa = calcTasaPct(zTotalAvSav, zTotalConOf);
+            const zTasa = calcTasaPct(zTotalTrx, zTotalConOf);
 
             document.getElementById('av-zonas-tfoot').innerHTML = `
                 <tr>
@@ -3574,7 +3579,7 @@
                 return {
                     ...r,
                     cumpl: calcCumplimientoPct(r.ventaTotal, r.metaAcum, r.cumpMes),
-                    tasa: calcTasaPct(avSavVal, r.conOfertaAvSav)
+                    tasa: calcTasaPct(r.trxTotales, r.conOfertaAvSav)
                 };
             });
             const branchesSorted = sortItemsCustom(branchesWithCalc, AppState.avSucSort, ['sucursal', 'zona']);
@@ -3611,7 +3616,7 @@
             const sTotalConOf = tableBranches.reduce((s, r) => s + (r.conOfertaAvSav || 0), 0);
             const sTotalPctCero = tableBranches.length ? tableBranches.reduce((s, r) => s + (r.pctEnCero || 0), 0) / tableBranches.length : 0;
             const sCumpl = calcCumplimientoPct(sTotalVenta, sTotalMeta, 0);
-            const sTasa = calcTasaPct(sTotalAvSav, sTotalConOf);
+            const sTasa = calcTasaPct(sTotalTrx, sTotalConOf);
 
             document.getElementById('av-suc-tfoot').innerHTML = `
                 <tr>
