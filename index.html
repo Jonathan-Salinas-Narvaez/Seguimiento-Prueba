@@ -550,7 +550,7 @@
                 const row = matrix[r];
                 if (!Array.isArray(row) || row.every(c => String(c ?? '').trim() === '')) continue;
 
-                const rawSuc = String(row[4] ?? '').trim();
+                const rawSuc = String(row[3] ?? '').trim();
                 if (!rawSuc) continue;
                 const upperSuc = rawSuc.replace(/\s+/g, ' ').trim().toUpperCase();
                 if (upperSuc === 'SUCURSAL') continue;
