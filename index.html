@@ -2468,7 +2468,7 @@
             document.getElementById('cap-filter-zona').value = 'ALL';
             AppState.filters = { zona: 'ALL', sucursal: 'ALL', supervisores: [], fecha: 'ALL', aviSearch: '', supSearch: '' };
             AppState.supSelectedRow = ''; AppState.aviSelectedRow = ''; AppState.aviPagination.currentPage = 1;
-            document.getElementById('filter-zona').value = 'ALL'; document.getElementById('filter-sucursal').value = 'ALL'; document.getElementById('filter-fecha').value = 'ALL';
+            document.getElementById('filter-zona').value = 'ALL'; updateSucursalSelectByZona('filter-sucursal', AppState.records, 'ALL'); document.getElementById('filter-sucursal').value = 'ALL'; document.getElementById('filter-fecha').value = 'ALL';
             document.getElementById('avi-search-input').value = ''; document.getElementById('sup-table-search-input').value = '';
             updateSupervisorDropdownLabel();
             AppState.ceroFilters = { zona: 'ALL', sucursal: 'ALL', supervisor: 'ALL', tableSupervisor: '', criterio: 'OFERTAS_TR_POS_ACT_ZERO', search: '' };
@@ -2477,7 +2477,7 @@
             document.getElementById('cero-criterio').value = 'OFERTAS_TR_POS_ACT_ZERO'; document.getElementById('cero-search-input').value = '';
             AppState.cxsFilters = { zona: 'ALL', sucursal: 'ALL', diasRestantes: DEFAULT_CXS_DIAS_LAB };
             AppState.cxsCaptasSelectedRow = ''; AppState.cxsAvsavSelectedRow = '';
-            document.getElementById('cxs-filter-zona').value = 'ALL'; document.getElementById('cxs-filter-sucursal').value = 'ALL';
+            document.getElementById('cxs-filter-zona').value = 'ALL'; updateSucursalSelectByZona('cxs-filter-sucursal', AppState.cxsAviRows, 'ALL'); document.getElementById('cxs-filter-sucursal').value = 'ALL';
             const cxsDiasEl = document.getElementById('cxs-dias-restantes');
             if (cxsDiasEl) cxsDiasEl.value = String(DEFAULT_CXS_DIAS_LAB);
             const cxsHintEl = document.getElementById('cxs-dias-lab-hint');
@@ -2806,6 +2806,23 @@
             renderTop5List('cap-top5-capta', [...filteredBranches].sort((a, b) => b.num - a.num).slice(0, 5), r => r.sucursal, r => r.zona, r => formatInt(r.num), 'text-emerald-700 dark:text-emerald-400');
             renderTop5List('cap-top5-aceptacion', [...filteredBranches].sort((a, b) => b.pctAcep - a.pctAcep).slice(0, 5), r => r.sucursal, r => r.zona, r => formatPct(r.pctAcep), 'text-sky-700 dark:text-sky-400');
             renderTop5List('cap-top5-efect', [...filteredBranches].sort((a, b) => b.pctEfect - a.pctEfect).slice(0, 5), r => r.sucursal, r => r.zona, r => formatPct(r.pctEfect), 'text-amber-700 dark:text-amber-400');
+        }
+
+        
+        function updateSucursalSelectByZona(selectId, sourceRows, zonaValue) {
+            const el = document.getElementById(selectId);
+            if (!el) return 'ALL';
+            const prevValue = el.value || 'ALL';
+            const sucursales = new Set();
+            (sourceRows || []).forEach(r => {
+                if (!r || r.isZonaOrTotal || !r.sucursal) return;
+                if (zonaValue !== 'ALL' && r.zona !== zonaValue) return;
+                sucursales.add(r.sucursal);
+            });
+            const sortedSuc = Array.from(sucursales).sort((a, b) => a.localeCompare(b, 'es'));
+            el.innerHTML = '<option value="ALL">Todas las Sucursales</option>' + sortedSuc.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join('');
+            el.value = (prevValue === 'ALL' || sucursales.has(prevValue)) ? prevValue : 'ALL';
+            return el.value;
         }
 
         function populateFilterSelects() {
@@ -3571,6 +3588,7 @@
 
             ['filter-zona', 'filter-sucursal', 'filter-fecha'].forEach(id => document.getElementById(id).addEventListener('change', (e) => {
                 const key = id.replace('filter-', ''); AppState.filters[key] = e.target.value;
+                if (id === 'filter-zona') AppState.filters.sucursal = updateSucursalSelectByZona('filter-sucursal', AppState.records, e.target.value);
                 AppState.supSelectedRow = ''; AppState.aviSelectedRow = ''; AppState.aviPagination.currentPage = 1; applyFiltersAndRender();
             }));
             const supBtn = document.getElementById('btn-supervisor-dropdown'), supMenu = document.getElementById('supervisor-dropdown-menu');
@@ -3602,12 +3620,14 @@
 
             ['cero-filter-zona', 'cero-filter-sucursal', 'cero-filter-supervisor', 'cero-criterio'].forEach(id => document.getElementById(id).addEventListener('change', (e) => {
                 const map = { 'cero-filter-zona': 'zona', 'cero-filter-sucursal': 'sucursal', 'cero-filter-supervisor': 'supervisor', 'cero-criterio': 'criterio' };
-                AppState.ceroFilters[map[id]] = e.target.value; AppState.ceroFilters.tableSupervisor = ''; AppState.ceroSelectedRow = ''; renderVendedoresCeroTab();
+                AppState.ceroFilters[map[id]] = e.target.value;
+                if (id === 'cero-filter-zona') AppState.ceroFilters.sucursal = updateSucursalSelectByZona('cero-filter-sucursal', AppState.records, e.target.value);
+                AppState.ceroFilters.tableSupervisor = ''; AppState.ceroSelectedRow = ''; renderVendedoresCeroTab();
             }));
             document.getElementById('cero-search-input').addEventListener('input', (e) => { AppState.ceroFilters.search = e.target.value; renderVendedoresCeroTab(); });
             document.getElementById('cero-btn-clear-filter').addEventListener('click', () => {
                 AppState.ceroFilters = { zona: 'ALL', sucursal: 'ALL', supervisor: 'ALL', tableSupervisor: '', criterio: 'OFERTAS_TR_POS_ACT_ZERO', search: '' };
-                AppState.ceroSelectedRow = ''; document.getElementById('cero-filter-zona').value = 'ALL'; document.getElementById('cero-filter-sucursal').value = 'ALL';
+                AppState.ceroSelectedRow = ''; document.getElementById('cero-filter-zona').value = 'ALL'; updateSucursalSelectByZona('cero-filter-sucursal', AppState.records, 'ALL'); document.getElementById('cero-filter-sucursal').value = 'ALL';
                 document.getElementById('cero-filter-supervisor').value = 'ALL'; document.getElementById('cero-criterio').value = 'OFERTAS_TR_POS_ACT_ZERO';
                 document.getElementById('cero-search-input').value = ''; renderVendedoresCeroTab();
             });
@@ -3622,7 +3642,7 @@
             document.getElementById('btn-export-cero-sup-png').addEventListener('click', () => exportElementToPng('section-cero-supervisor', 'Porcentaje_Vendedores_0_Supervisor.png'));
             document.getElementById('btn-export-cero-png').addEventListener('click', () => exportElementToPng('section-vendedores-cero', 'Vendedores_en_0.png'));
 
-            document.getElementById('cxs-filter-zona').addEventListener('change', (e) => { AppState.cxsFilters.zona = e.target.value; AppState.cxsCaptasSelectedRow = ''; AppState.cxsAvsavSelectedRow = ''; renderCumplimientoSupervisorTab(); });
+            document.getElementById('cxs-filter-zona').addEventListener('change', (e) => { AppState.cxsFilters.zona = e.target.value; AppState.cxsFilters.sucursal = updateSucursalSelectByZona('cxs-filter-sucursal', AppState.cxsAviRows, e.target.value); AppState.cxsCaptasSelectedRow = ''; AppState.cxsAvsavSelectedRow = ''; renderCumplimientoSupervisorTab(); });
             document.getElementById('cxs-filter-sucursal').addEventListener('change', (e) => { AppState.cxsFilters.sucursal = e.target.value; AppState.cxsCaptasSelectedRow = ''; AppState.cxsAvsavSelectedRow = ''; renderCumplimientoSupervisorTab(); });
             document.getElementById('cxs-dias-restantes').addEventListener('change', (e) => { AppState.cxsFilters.diasRestantes = Math.max(1, Number(e.target.value) || 1); renderCumplimientoSupervisorTab(); });
             document.getElementById('cxs-btn-clear-filter').addEventListener('click', () => {
